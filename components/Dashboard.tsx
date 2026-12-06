@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { User, MockTest, ExamResult, QuizQuestion, SharedQuiz, CsvQuestionBundle, CustomThemeConfig, AppNotification, NotificationPreference, NotificationType } from '../types';
 import { db } from '../firebase';
 import { collection, query, where, onSnapshot, getDocs, getDocsFromServer, limit, addDoc, updateDoc, deleteDoc, doc, orderBy, setDoc } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
@@ -42,7 +42,7 @@ interface DashboardProps {
 }
 
 type TestSortMode = 'updated' | 'name' | 'duration' | 'attempts';
-type MainTab = 'home' | 'community' | 'videos' | 'flashcards' | 'ranks' | 'create' | 'reviews' | 'settings' | 'profile';
+type MainTab = 'home' | 'community' | 'courses' | 'videos' | 'flashcards' | 'ranks' | 'create' | 'reviews' | 'settings' | 'profile';
 type MobileUiMode = 'dark' | 'light';
 type TestShelf = 'all' | 'unfiled' | 'archived' | string;
 
@@ -252,7 +252,19 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [testCounts, setTestCounts] = useState<Record<string, number>>({});
   const [errors, setErrors] = useState<string | null>(null);
   const [showLeaderboard, setShowLeaderboard] = useState<MockTest | null>(null);
-  const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [activeTab, setActiveTabState] = useState<MainTab>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('dashboard:activeTab') as MainTab | null;
+      return saved || 'home';
+    } catch {
+      return 'home';
+    }
+  });
+  const setActiveTab = (tab: MainTab) => {
+    setActiveTabState(tab);
+    try { window.sessionStorage.setItem('dashboard:activeTab', tab); } catch { /* storage unavailable */ }
+  };
+  const contentScrollRef = useRef<HTMLDivElement>(null);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [testFolders, setTestFolders] = useState<TestFolder[]>([]);
   const [newFolderName, setNewFolderName] = useState('');
@@ -694,6 +706,20 @@ const Dashboard: React.FC<DashboardProps> = ({
     return () => unsub();
   }, [user.id]);
 
+  // Hooks must all run before any early return (React rules of hooks).
+  // Each tab starts at the top instead of inheriting the previous tab's scroll position.
+  useEffect(() => {
+    contentScrollRef.current?.scrollTo({ top: 0 });
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
+  }, [activeTab]);
+  useEffect(() => {
+    const closeMoreMenu = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowMoreMenu(false);
+    };
+    window.addEventListener('keydown', closeMoreMenu);
+    return () => window.removeEventListener('keydown', closeMoreMenu);
+  }, []);
+
   if (loading) {
     return (
       <div className="h-full w-full flex flex-col items-center justify-center bg-slate-50"><img src={logo} className="w-12 h-12 animate-pulse mb-4" alt="Loading" /><p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Opening Portal...</p></div>
@@ -937,6 +963,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   const navTabs: Array<{ id: MainTab; label: string }> = [
     { id: 'home', label: 'Home' },
     { id: 'community', label: 'Community' },
+    { id: 'courses', label: 'Courses' },
     { id: 'videos', label: 'Videos' },
     { id: 'flashcards', label: 'Flashcards' },
     { id: 'ranks', label: 'Ranks' },
@@ -947,14 +974,6 @@ const Dashboard: React.FC<DashboardProps> = ({
   ];
   const mobileNavTabs = navTabs.filter((tab) => ['home', 'flashcards', 'reviews', 'profile'].includes(tab.id));
   const moreNavTabs = navTabs.filter((tab) => !mobileNavTabs.some((mobileTab) => mobileTab.id === tab.id));
-
-  useEffect(() => {
-    const closeMoreMenu = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowMoreMenu(false);
-    };
-    window.addEventListener('keydown', closeMoreMenu);
-    return () => window.removeEventListener('keydown', closeMoreMenu);
-  }, []);
 
   const renderTabIcon = (tabId: MainTab) => {
     if (tabId === 'home') {
@@ -981,6 +1000,14 @@ const Dashboard: React.FC<DashboardProps> = ({
           <path d="M8 10h8" />
           <path d="M8 14h5" />
           <path d="M5 19l1.5-3H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-8L5 19z" />
+        </svg>
+      );
+    }
+    if (tabId === 'courses') {
+      return (
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M4 5.5A1.5 1.5 0 015.5 4H11v16H5.5A1.5 1.5 0 014 18.5v-13z" />
+          <path d="M20 5.5A1.5 1.5 0 0018.5 4H13v16h5.5a1.5 1.5 0 001.5-1.5v-13z" />
         </svg>
       );
     }
@@ -1033,7 +1060,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   };
 
   return (
-    <div className={`v2-page v3-mobile-shell ui-mode-${currentUiMode} flex-1 w-full bg-slate-50 overflow-hidden min-h-0 relative shell md:grid md:grid-cols-[72px_1fr]`}>
+    <div className={`v2-page v3-mobile-shell ui-mode-${currentUiMode} flex-1 w-full bg-slate-50 overflow-hidden min-h-0 relative shell md:grid md:grid-cols-[14rem_1fr]`}>
       <aside className="sidebar hidden md:flex flex-col py-5 px-3 bg-[var(--surface)] border-r border-[var(--edge)] sticky top-0 h-screen w-56 shrink-0">
         <div className="w-10 h-10 rounded-xl bg-[var(--gold)] text-[var(--ink)] font-display text-lg font-black flex items-center justify-center shadow-[var(--shadow-gold)]">A</div>
         <div className="flex flex-col gap-2 mt-10">
@@ -1065,7 +1092,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       <div className="v2-shell v3-topbar topbar bg-slate-950 py-[14px] px-[18px] md:px-8 flex justify-between items-center shrink-0 border-b border-slate-900 shadow-xl z-50 safe-top sticky top-0">
          <div>
            <p className="text-xs text-amber-500 uppercase tracking-widest font-semibold">Exam Practice Portal</p>
-           <h1 className="font-display text-lg font-bold text-slate-100">{isTeacher ? 'Classboard Dashboard' : 'Student Dashboard'}</h1>
+           <h1 className="font-display text-lg font-bold text-[var(--text)]">{isTeacher ? 'Classboard Dashboard' : 'Student Dashboard'}</h1>
          </div>
          <div className="flex items-center gap-3">
            <NotificationBell items={notifications} onMarkRead={markNotificationRead} onMarkAllRead={markAllNotificationsRead} />
@@ -1089,43 +1116,6 @@ const Dashboard: React.FC<DashboardProps> = ({
          </div>
       </div>
 
-      {showDailyFact && dailyFact && (
-        <div className="sticky top-[72px] z-40 px-4 md:px-6 pt-3">
-          <div className="mx-auto max-w-6xl rounded-[1.75rem] border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-sky-50 shadow-sm">
-            <div className="flex items-start gap-3 px-4 py-4 md:px-6 md:py-5">
-              <div className="shrink-0 w-11 h-11 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shadow-sm">F</div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <p className="text-xs font-black uppercase tracking-[0.24em] text-amber-700">Fact of the Day</p>
-                  <span className="px-2 py-1 rounded-full bg-slate-950 text-[10px] font-black uppercase tracking-widest text-amber-400">{dailyFactBadge}</span>
-                  <span className="px-2 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-black uppercase tracking-widest text-slate-500">{dailyFact.difficulty}</span>
-                </div>
-                <p className="text-sm md:text-[15px] leading-relaxed text-slate-700">{dailyFact.text}</p>
-                {dailyFact.tags?.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    {dailyFact.tags.slice(0, 4).map((tag) => (
-                      <span key={tag} className="px-2 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-black uppercase tracking-widest text-slate-500">
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={dismissDailyFact}
-                aria-label="Dismiss fact of the day"
-                className="shrink-0 w-10 h-10 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:border-slate-300"
-              >
-                <svg className="w-5 h-5 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {errors && (
         <div className="mx-6 mt-6 p-4 bg-red-50 border border-red-100 rounded-2xl text-red-600 font-bold text-xs uppercase tracking-widest">
           {errors}
@@ -1145,9 +1135,35 @@ const Dashboard: React.FC<DashboardProps> = ({
 
       {showLeaderboard && <LeaderboardModal test={showLeaderboard} onClose={() => setShowLeaderboard(null)} />}
 
-      <div className="flex-1 v2-scroll p-4 md:p-12 pb-[110px] md:pb-24 safe-bottom">
+      <div ref={contentScrollRef} className="flex-1 v2-scroll p-4 md:p-12 pb-[110px] md:pb-24 safe-bottom">
         <div className="max-w-6xl mx-auto">
-          <div className="v3-hero-strip flex flex-col lg:flex-row justify-between items-center mb-6 gap-4 bg-white p-5 md:p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
+          {activeTab === 'home' && showDailyFact && dailyFact && (
+            <div className="mb-6 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-sky-50 shadow-sm">
+              <div className="flex items-start gap-3 px-4 py-3 md:px-5">
+                <div className="shrink-0 w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black text-sm" aria-hidden="true">?</div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <p className="text-xs font-bold text-amber-700">Fact of the day</p>
+                    <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-500">{dailyFactBadge}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-500">{dailyFact.difficulty}</span>
+                  </div>
+                  <p className="text-sm leading-relaxed text-slate-700">{dailyFact.text}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={dismissDailyFact}
+                  aria-label="Dismiss fact of the day"
+                  className="shrink-0 w-9 h-9 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-white"
+                >
+                  <svg className="w-4 h-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'home' && <div className="v3-hero-strip flex flex-col lg:flex-row justify-between items-center mb-6 gap-4 bg-white p-5 md:p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
             <div className="flex items-center gap-6">
               <img src={logo} alt="Logo" className="w-16 h-16" />
               <div>
@@ -1159,7 +1175,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               <button onClick={onReturnToAdmin} className="px-10 py-4 text-xs font-black text-amber-600 bg-amber-50 border border-amber-100 rounded-2xl hover:bg-amber-100 uppercase tracking-widest shadow-sm">Staff Settings</button>
             )}
             <button onClick={() => document.getElementById('available-tests')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="px-6 py-3 text-sm font-bold text-slate-950 bg-amber-500 rounded-2xl shadow-sm">Start practising</button>
-          </div>
+          </div>}
 
           {activeTab === 'home' && (
             <div className="space-y-6">
@@ -1287,9 +1303,9 @@ const Dashboard: React.FC<DashboardProps> = ({
                           <h3 className="font-bold text-xl text-slate-950 uppercase truncate leading-tight mr-2 min-w-0">{test.name}</h3>
                           <span className="bg-slate-50 text-slate-500 text-xs font-black px-3 py-1.5 rounded-lg uppercase whitespace-nowrap">{test.totalDurationSeconds / 60}m</span>
                         </div>
-                        <p className="text-xs text-slate-400 mb-6 font-medium italic line-clamp-3 leading-relaxed">{test.description || 'Start this test.'}</p>
-                        <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-6">
-                          Taken by {testCounts[test.id] ?? 0} people
+                        {test.description && <p className="text-sm text-slate-500 mb-4 line-clamp-3 leading-relaxed">{test.description}</p>}
+                        <div className="text-xs font-semibold text-slate-400 mb-5">
+                          Taken by {testCounts[test.id] ?? 0} {(testCounts[test.id] ?? 0) === 1 ? 'person' : 'people'}{attempts > 0 ? ` · You: ${attempts} attempt${attempts === 1 ? '' : 's'}` : ''}
                         </div>
                         <div className="flex flex-wrap gap-2 mb-4">
                           {test.accessPassword && (
@@ -1303,7 +1319,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="mb-4">
+                        {showOrganisation && <div className="mb-4">
                           <label className="text-xs font-black uppercase tracking-widest text-slate-500 block mb-2">Folder</label>
                           <select
                             value={testFolderAssignments[test.id] || ''}
@@ -1315,7 +1331,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                               <option key={folder.id} value={folder.id}>{folder.name}</option>
                             ))}
                           </select>
-                        </div>
+                        </div>}
                         {hasBundles && (
                           <div className="mb-4 p-4 rounded-xl border border-sky-100 bg-sky-50">
                             <div className="flex items-center justify-between gap-2 mb-2">
@@ -1366,13 +1382,13 @@ const Dashboard: React.FC<DashboardProps> = ({
                         )}
                         <div className="mt-auto flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 min-w-0">
                           <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <button disabled={isReadOnly || lowDataMode} onClick={() => setShowLeaderboard(test)} className="v3-card-action disabled:opacity-40 text-xs font-bold text-amber-600 uppercase tracking-widest hover:underline flex items-center gap-1">
+                            <button disabled={isReadOnly || lowDataMode} onClick={() => setShowLeaderboard(test)} className="v3-card-action disabled:opacity-40 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 flex items-center gap-1">
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>Leaderboard
                             </button>
-                            <button disabled={isReadOnly} onClick={() => copyTestLink(test)} className="v3-card-action disabled:opacity-40 px-3 py-2 bg-emerald-50 rounded-xl text-xs font-bold uppercase tracking-widest text-emerald-700 hover:bg-emerald-100">
+                            <button disabled={isReadOnly} onClick={() => copyTestLink(test)} className="v3-card-action disabled:opacity-40 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
                               Copy Link
                             </button>
-                            <button disabled={isReadOnly} onClick={() => onSaveOfflineTest && onSaveOfflineTest(test)} className="v3-card-action disabled:opacity-40 px-3 py-2 bg-sky-50 rounded-xl text-xs font-bold uppercase tracking-widest text-sky-700 hover:bg-sky-100">
+                            <button disabled={isReadOnly} onClick={() => onSaveOfflineTest && onSaveOfflineTest(test)} className="v3-card-action disabled:opacity-40 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
                               Save Offline
                             </button>
                           </div>
@@ -1390,6 +1406,11 @@ const Dashboard: React.FC<DashboardProps> = ({
                               <button onClick={() => onStartTest(test)} disabled={isBlocked} className="v3-card-action px-8 py-3 bg-amber-500 text-slate-950 rounded-xl font-bold uppercase tracking-widest text-xs shadow-lg active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap text-center">
                               {isReadOnly ? 'Activate First' : isBlocked ? 'Not Available' : 'Start Test'}
                               </button>
+                              {!isReadOnly && isBlocked && (
+                                <p className="text-xs text-slate-500 sm:max-w-[11rem]">
+                                  {attemptsBlocked ? `Attempt limit reached (${attempts}/${maxAttempts}).` : 'Retakes are off for this test.'}
+                                </p>
+                              )}
                             </div>
                           )}
                         </div>
@@ -1506,9 +1527,13 @@ const Dashboard: React.FC<DashboardProps> = ({
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="text-lg font-black text-slate-900 whitespace-nowrap">{Math.round((item.score / (item.maxScore || 1)) * 100)}%</span>
-                        <button disabled={isReadOnly} onClick={() => onReviewResult(item)} className="disabled:opacity-40 px-4 py-2 bg-amber-50 border border-amber-100 text-amber-700 rounded-xl text-xs font-black uppercase tracking-widest">
-                          Review
+                        {(() => {
+                          const pct = Math.round((item.score / (item.maxScore || 1)) * 100);
+                          const tone = pct >= 70 ? 'text-emerald-600' : pct >= 50 ? 'text-amber-600' : 'text-red-600';
+                          return <span className={`text-lg font-black whitespace-nowrap ${tone}`}>{pct}%</span>;
+                        })()}
+                        <button disabled={isReadOnly || Object.keys(item.userAnswers || {}).length === 0} title={Object.keys(item.userAnswers || {}).length === 0 ? 'No questions were answered in this attempt' : undefined} onClick={() => onReviewResult(item)} className="disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2 bg-amber-50 border border-amber-100 text-amber-700 rounded-xl text-xs font-black uppercase tracking-widest">
+                          {Object.keys(item.userAnswers || {}).length === 0 ? 'No answers' : 'Review'}
                         </button>
                       </div>
                     </div>
@@ -1652,6 +1677,26 @@ const Dashboard: React.FC<DashboardProps> = ({
 
           {activeTab === 'community' && (
             <CommunityHub user={user} isReadOnly={isReadOnly} onOpenSocialProfileSetup={onOpenSocialProfileSetup} />
+          )}
+
+          {activeTab === 'courses' && (
+            <section className="bg-slate-950 rounded-[2rem] border border-slate-900 p-8 md:p-10 shadow-sm text-white overflow-hidden">
+              <div className="max-w-2xl">
+                <p className="text-xs font-black uppercase tracking-[0.3em] text-amber-400">Courses</p>
+                <h2 className="mt-3 text-2xl md:text-4xl font-black tracking-tight">Study structured courses at your own pace.</h2>
+                <p className="mt-4 text-sm md:text-base leading-relaxed text-slate-300">
+                  Work through published course material with an outline checklist, and pick up where you stopped.
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenCourses}
+                  disabled={!onOpenCourses}
+                  className="mt-6 px-7 py-4 rounded-2xl bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-widest disabled:opacity-40"
+                >
+                  Open Courses
+                </button>
+              </div>
+            </section>
           )}
 
           {activeTab === 'videos' && (

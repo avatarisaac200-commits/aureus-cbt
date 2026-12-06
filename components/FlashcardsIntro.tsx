@@ -83,22 +83,22 @@ const FlashcardsIntro: React.FC<FlashcardsIntroProps> = ({ user, onTryNow }) => 
       `}</style>
       <div className="absolute h-72 w-72 rounded-full bg-amber-500/20 blur-3xl"></div>
       <div className={`flashcard-intro-deck relative h-[390px] w-[min(330px,calc(100vw-2rem))] ${phase === 'entering' ? 'flashcard-intro-enter' : ''}`}>
-        <div className="flashcard-intro-card flashcard-intro-back-0 absolute inset-x-5 inset-y-6 rounded-2xl bg-slate-800 border border-slate-700 shadow-2xl"></div>
-        <div className="flashcard-intro-card flashcard-intro-back-1 absolute inset-x-5 inset-y-6 rounded-2xl bg-slate-700 border border-slate-600 shadow-2xl"></div>
+        <div className="flashcard-intro-card flashcard-intro-back-0 absolute inset-x-5 inset-y-6 rounded-2xl bg-[#1e293b] border border-[#334155] shadow-2xl"></div>
+        <div className="flashcard-intro-card flashcard-intro-back-1 absolute inset-x-5 inset-y-6 rounded-2xl bg-[#334155] border border-[#475569] shadow-2xl"></div>
         <div className={`flashcard-intro-card absolute inset-0 rounded-[1.75rem] shadow-2xl ${phase === 'flipped' ? 'flashcard-intro-flipped' : ''}`}>
-          <div className="flashcard-intro-face absolute inset-0 rounded-[1.75rem] bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-700"></div>
-          <div className="flashcard-intro-face flashcard-intro-front absolute inset-0 rounded-[1.75rem] bg-amber-50 border border-amber-100 p-7 flex flex-col justify-center overflow-hidden">
+          <div className="flashcard-intro-face absolute inset-0 rounded-[1.75rem] bg-[#1e293b] border border-[#334155]"></div>
+          <div className="flashcard-intro-face flashcard-intro-front absolute inset-0 rounded-[1.75rem] bg-[#fffbeb] border border-[#fef3c7] p-7 flex flex-col justify-center overflow-hidden">
             <span className="absolute right-0 top-0 h-12 w-12 bg-amber-500 [clip-path:polygon(100%_0,0_0,100%_100%)]"></span>
-            <p className="text-xs font-black uppercase tracking-[0.25em] text-teal-700 mb-3">New study tool</p>
-            <h2 id="flashcards-intro-title" className="text-3xl font-black leading-tight text-slate-950 uppercase">Introducing Flashcards</h2>
-            <p className="mt-4 text-sm leading-relaxed text-slate-600">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#0f766e] mb-3">New study tool</p>
+            <h2 id="flashcards-intro-title" className="text-3xl font-black leading-tight text-[#0f172a]">Introducing Flashcards</h2>
+            <p className="mt-4 text-sm leading-relaxed text-[#475569]">
               Flip through quick recall cards from curated decks or your existing tests.
             </p>
             <div className="mt-7 flex flex-col sm:flex-row gap-3">
-              <button onClick={tryNow} className="px-5 py-3 rounded-2xl bg-slate-950 text-amber-500 text-xs font-black uppercase tracking-widest">
+              <button onClick={tryNow} autoFocus className="px-5 py-3 rounded-2xl bg-[#0f172a] text-[#fbbf24] text-sm font-bold">
                 Try it now
               </button>
-              <button onClick={dismiss} className="px-5 py-3 rounded-2xl bg-white border border-slate-200 text-slate-600 text-xs font-black uppercase tracking-widest">
+              <button onClick={dismiss} className="px-5 py-3 rounded-2xl bg-[#ffffff] border border-[#e2e8f0] text-[#475569] text-sm font-bold">
                 Maybe later
               </button>
             </div>

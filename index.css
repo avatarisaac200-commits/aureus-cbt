@@ -1,3 +1,12 @@
+/*
+ * Tailwind is compiled at build time (it used to be injected by the CDN script).
+ * The app's own rules below must come after it so they keep winning ties, as before.
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@tailwind variants;
+
 :root {
   --ink: #f4f7fb;
   --surface: #ffffff;
@@ -415,7 +424,7 @@ textarea:focus-visible,
 /* v3.00 mockup uplift */
 .v3-mobile-shell.shell {
   display: grid;
-  grid-template-columns: 72px 1fr;
+  grid-template-columns: 14rem 1fr;
   min-height: 100vh;
 }
 
@@ -471,7 +480,8 @@ textarea:focus-visible,
 
 .v2-app .review-body {
   display: grid;
-  grid-template-columns: 240px 1fr;
+  /* The list panel sizes itself (w-80); a fixed 240px column made it overlap the question. */
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
 .v2-app .question-list-panel {
@@ -687,4 +697,97 @@ textarea:focus-visible,
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
     min-height: 64px;
   }
+}
+
+/* App-wide polish: no grey tap flash on mobile, and respect the OS "reduce motion" setting everywhere. */
+button, a, [role='button'], summary { -webkit-tap-highlight-color: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Auri launcher: compact, and lifted above bottom action bars on screens that have them. */
+.auri-tab { bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem); }
+.auri-floating[data-view='exam'], .auri-tab[data-view='exam'] { bottom: calc(env(safe-area-inset-bottom, 0px) + 9.5rem); }
+@media (min-width: 640px) {
+  .auri-tab { bottom: 1.5rem; }
+  .auri-floating[data-view='exam'], .auri-tab[data-view='exam'] { bottom: 7rem; }
+}
+
+/* ==========================================================================
+   v4 refresh: calmer, more modern type and surfaces on top of the v2/v3
+   layers above. Brand colours and layouts are unchanged.
+   ========================================================================== */
+
+/* Headings and buttons in sentence case instead of SHOUTING CAPS.
+   Small eyebrow labels (text-xs uppercase) keep their uppercase style. */
+.v2-app :is(h1, h2, h3, h4).uppercase {
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+.v2-app button.uppercase,
+.v2-app a.uppercase {
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+.v2-app :is(h1, h2, h3) { text-wrap: balance; }
+
+/* Softer, consistent card corners on larger screens (mobile already uses 14px). */
+@media (min-width: 769px) {
+  .v2-app .rounded-\[2\.5rem\],
+  .v2-app .rounded-\[3rem\],
+  .v2-app .rounded-\[4rem\] { border-radius: 24px !important; }
+  .v2-app .rounded-\[2rem\] { border-radius: 20px !important; }
+}
+
+/* Sidebar: only the active item is outlined, the rest stay quiet. */
+.v3-mobile-shell .sidebar nav button,
+.v3-mobile-shell .sidebar > div > button:not([aria-current='page']) {
+  border-color: transparent !important;
+}
+.v3-mobile-shell .sidebar > div > button { transition: background-color .15s, color .15s; }
+
+/* Hover lift on interactive cards gives clearer affordance. */
+@media (hover: hover) {
+  .v2-app .group.hover\:border-amber-400:hover { box-shadow: var(--shadow-lift); }
+}
+
+/* Mobile: 16px form text so iOS Safari stops zooming in when a field is focused. */
+@media (max-width: 768px) {
+  .v2-app input,
+  .v2-app select,
+  .v2-app textarea { font-size: 16px !important; }
+
+  /* Auri's small controls are exempt from the global 44px mobile button sizing. */
+  .v2-app .auri-tuck {
+    min-height: 28px !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+  }
+  .v2-app .auri-tab,
+  .v2-app .auri-launcher {
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+  .v2-app .auri-launcher { padding: 8px !important; }
+}
+
+/* Desktop top bar: .safe-top resolves to 0px there and was wiping out the bar's own top padding. */
+@media (min-width: 769px) {
+  .v3-mobile-shell .topbar.safe-top { padding-top: max(env(safe-area-inset-top, 0px), 14px); }
+}
+
+/* The theme repaints "dark" buttons (bg-slate-900/950) as light surfaces, which left them
+   looking like plain text. A gold outline restores the button affordance everywhere. */
+.v2-app button:is(.bg-slate-950, .bg-slate-900):not(:disabled) {
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent) !important;
+  box-shadow: var(--shadow-card);
+}
+.v2-app button:is(.bg-slate-950, .bg-slate-900):not(:disabled):hover {
+  border-color: var(--gold) !important;
 }

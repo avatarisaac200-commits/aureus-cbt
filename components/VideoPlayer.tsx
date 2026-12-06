@@ -66,7 +66,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   }, []);
 
   const lockLandscape = useCallback(async () => {
-    const orientation = screen.orientation as ScreenOrientation & { lock?: (orientation: OrientationLockType) => Promise<void> };
+    const orientation = screen.orientation as ScreenOrientation & { lock?: (orientation: 'landscape' | 'portrait' | 'any') => Promise<void> };
     await orientation?.lock?.('landscape').catch(() => undefined);
   }, []);
 

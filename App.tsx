@@ -1100,7 +1100,7 @@ const App: React.FC = () => {
         return;
       }
 
-      const userDoc = await withTimeout(getDoc(doc(db, 'users', updatedUser.uid)), 12000, 'User profile load');
+      const userDoc: any = await withTimeout(getDoc(doc(db, 'users', updatedUser.uid)), 12000, 'User profile load');
       if (userDoc.exists()) {
         const userData = userDoc.data() as User;
         const isOfficialEmail = updatedUser.email?.toLowerCase().endsWith('@aureusmedicos.com');
@@ -1743,16 +1743,17 @@ const App: React.FC = () => {
         />
       )}
       {broadcastToasts.length > 0 && (
-        <div className="fixed right-4 top-4 z-[210] space-y-2 w-[min(360px,calc(100vw-2rem))]">
+        <div className="fixed right-4 top-20 z-[210] space-y-2 w-[min(360px,calc(100vw-2rem))]" role="status" aria-live="polite">
           {broadcastToasts.map((toast) => (
             <button
               key={toast.id}
               type="button"
               onClick={() => setBroadcastToasts((prev) => prev.filter((item) => item.id !== toast.id))}
               className="w-full text-left bg-white border border-slate-200 shadow-xl rounded-2xl p-4"
+              aria-label={`${toast.title}: ${toast.message}. Dismiss`}
             >
-              <p className="text-xs font-black uppercase tracking-widest text-amber-700 mb-1">{toast.title}</p>
-              <p className="text-xs text-slate-700">{toast.message}</p>
+              <p className="text-xs font-bold text-amber-700 mb-1">{toast.title}</p>
+              <p className="text-sm text-slate-700">{toast.message}</p>
             </button>
           ))}
         </div>
@@ -1763,10 +1764,11 @@ const App: React.FC = () => {
           onCreateLater={handleCreateSocialProfileLater}
         />
       )}
-      {currentUser && currentView !== 'auth' && currentView !== 'verify-email' && (
+      {/* Wait until the Update Manual is closed so first-time users don't get two overlays at once. */}
+      {currentUser && currentView !== 'auth' && currentView !== 'update-manual' && (
         <FlashcardsIntro user={currentUser} onTryNow={() => setCurrentView('flashcards')} />
       )}
-      {currentUser && currentView !== 'auth' && currentView !== 'verify-email' && (currentView !== 'exam' || activeQuizMode) && (
+      {currentUser && currentView !== 'auth' && (currentView !== 'exam' || activeQuizMode) && (
         <AuriAssistant
           userName={currentUser.name}
           view={currentView}

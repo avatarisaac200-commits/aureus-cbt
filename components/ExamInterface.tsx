@@ -265,9 +265,9 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
   const handleSectionSubmit = async () => {
     if (activeSectionIndex === null) return;
     const confirmed = await confirmDialog({
-      title: 'Finish section?',
-      message: 'You cannot change your answers after this.',
-      confirmText: 'Finish',
+      title: 'Mark section as done?',
+      message: 'You will return to the lobby. You can still reopen this section and change answers until you submit the whole test.',
+      confirmText: 'Mark done',
       variant: 'primary'
     });
     if (confirmed) {
@@ -289,6 +289,7 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
   };
 
   const finalSubmit = async () => {
+    if (hasSubmittedRef.current) return;
     const sectionsForSummary = shuffledSections.length > 0 ? shuffledSections : effectiveSections;
     const questionIds = sectionsForSummary.flatMap(section => section.questionIds);
     const unansweredCount = questionIds.filter(id => answers[id] === undefined).length;
@@ -299,7 +300,8 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
       confirmText: 'Submit',
       variant: 'primary'
     });
-    if (confirmed) {
+    // The timer may have auto-submitted while the dialog was open; never save a second result.
+    if (confirmed && !hasSubmittedRef.current) {
       setIsFinishing(true);
       hasSubmittedRef.current = true;
       if (timerRef.current) clearInterval(timerRef.current);
@@ -345,7 +347,7 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
         }
       }
     }));
-    return () => window.dispatchEvent(new CustomEvent('auri:screen-context', { detail: { context: null } }));
+    return () => { window.dispatchEvent(new CustomEvent('auri:screen-context', { detail: { context: null } })); };
   }, [activeSection?.name, correctOptionId, currentAnswer, currentQuestion, currentQuestionIndex, displayedOptions, instantFeedback, isCurrentRevealed, view]);
 
   if (isPreparingQuestions) {
@@ -404,10 +406,11 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
             <h2 className="text-2xl font-bold text-slate-950 mb-2 uppercase tracking-tight">Test Instructions</h2>
             <p className="text-slate-400 text-xs font-bold uppercase tracking-widest mb-3">You can move between sections anytime from the lobby.</p>
             {instantFeedback && (
-              <p className="text-emerald-700 text-xs font-bold uppercase tracking-widest mb-10">
+              <p className="text-emerald-700 text-xs font-bold uppercase tracking-widest mb-3">
                 Quiz Mode: answers are revealed instantly after each selection.
               </p>
             )}
+            <div className="mb-8" aria-hidden="true" />
             <div className="space-y-4">
               {effectiveSections.map((section, idx) => {
                 const isCompleted = completedSections.includes(idx);
@@ -534,7 +537,7 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
               ))}
             </div>
             {instantFeedback && isCurrentRevealed && currentQuestion && (
-              <div className="mt-6 p-4 rounded-2xl border border-emerald-100 bg-emerald-50">
+              <div className={`mt-6 p-4 rounded-2xl border ${currentAnswer === correctOptionId ? 'border-emerald-100 bg-emerald-50' : 'border-red-100 bg-red-50'}`}>
                 <p className={`text-xs font-bold uppercase tracking-widest ${currentAnswer === correctOptionId ? 'text-emerald-700' : 'text-red-600'}`}>
                   {currentAnswer === correctOptionId ? 'Correct' : `Incorrect. Correct answer: ${correctAnswerIndex >= 0 ? String.fromCharCode(65 + correctAnswerIndex) : 'Unavailable'}`}
                 </p>
@@ -559,7 +562,7 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
           <div className="h-full flex flex-col">
             <div className="p-6 border-b border-slate-50 bg-slate-50/50 flex justify-between items-center">
               <h3 className="text-xs font-bold text-slate-950 uppercase tracking-widest">Questions</h3>
-              <button onClick={() => setShowNav(false)} className="md:hidden text-slate-400"><svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+              <button onClick={() => setShowNav(false)} className="md:hidden text-slate-400" aria-label="Close question navigator"><svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             </div>
             <div className="p-4 grid grid-cols-4 gap-2 content-start v2-scroll flex-1">
               {activeSection.questionIds.map((id, idx) => (
@@ -585,10 +588,10 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
          </div>
          <div className="sm:hidden grid grid-cols-2 gap-2 w-full">
            <button onClick={returnToLobby} className="px-4 py-3 border-2 border-slate-100 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-slate-50">
-             Go To Lobby
+             Lobby
            </button>
            <button onClick={handleSectionSubmit} className="px-4 py-3 bg-amber-500 text-slate-950 rounded-xl text-xs font-bold uppercase tracking-widest shadow-md">
-             Submit Section
+             Mark Done
            </button>
          </div>
          <div className="hidden sm:flex gap-2 w-full sm:w-auto">

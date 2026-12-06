@@ -47,6 +47,8 @@ const pageLabels: Record<string, string> = {
   'update-manual': "What's New"
 };
 
+const TUCKED_STORAGE_KEY = 'auri:tucked';
+
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const AuriAssistant: React.FC<AuriAssistantProps> = ({ userName, view, isQuizMode = false }) => {
@@ -54,6 +56,14 @@ const AuriAssistant: React.FC<AuriAssistantProps> = ({ userName, view, isQuizMod
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [screenQuestion, setScreenQuestion] = useState<ScreenQuestionContext | null>(null);
+  // Students can tuck the launcher into a slim edge tab so it never covers content; remembered per device.
+  const [isTucked, setIsTucked] = useState(() => {
+    try { return window.localStorage.getItem(TUCKED_STORAGE_KEY) === '1'; } catch { return false; }
+  });
+  const setTucked = (value: boolean) => {
+    setIsTucked(value);
+    try { window.localStorage.setItem(TUCKED_STORAGE_KEY, value ? '1' : '0'); } catch { /* storage unavailable */ }
+  };
   const [messages, setMessages] = useState<AuriMessage[]>(() => [{
     id: makeId(),
     role: 'auri',
@@ -239,17 +249,40 @@ const AuriAssistant: React.FC<AuriAssistantProps> = ({ userName, view, isQuizMod
           </div>
         </section>
       )}
-      {!isOpen && (
-        <div className="auri-floating fixed right-4 z-[220] sm:right-6">
+      {!isOpen && isTucked && (
+        <button
+          type="button"
+          onClick={() => setTucked(false)}
+          className="auri-tab fixed right-0 z-[220] flex h-14 w-7 items-center justify-center rounded-l-xl bg-[var(--gold)] text-[var(--ink)] shadow-lg hover:w-9 transition-all"
+          data-view={view}
+          aria-label="Show Ask Auri button"
+          title="Show Auri"
+        >
+          <span aria-hidden="true" className="text-sm font-black">‹</span>
+        </button>
+      )}
+      {!isOpen && !isTucked && (
+        <div className="auri-floating group fixed right-4 z-[220] flex items-center gap-1 sm:right-6" data-view={view}>
+          <button
+            type="button"
+            onClick={() => setTucked(true)}
+            className="auri-tuck flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 shadow-md hover:text-slate-900 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity"
+            aria-label="Tuck the Auri button away"
+            title="Tuck away"
+          >
+            <span aria-hidden="true">›</span>
+          </button>
           <button
             type="button"
             onClick={() => setIsOpen(true)}
-            className="flex items-center gap-3 rounded-full bg-slate-950 px-5 py-4 text-left text-white shadow-2xl transition hover:-translate-y-0.5 hover:bg-slate-800"
-            aria-expanded={false}
-            aria-label="Open Auri assistant"
+            className="auri-launcher flex h-14 items-center gap-0 rounded-full bg-slate-950 p-2 text-left text-white shadow-2xl transition-all hover:bg-slate-800 group-hover:gap-2 group-hover:pr-4 focus-visible:gap-2 focus-visible:pr-4"
+            aria-label="Open Auri study assistant"
+            title="Ask Auri"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500 text-lg">*</span>
-            <span><span className="block text-sm font-black text-amber-400">Ask Auri</span><span className="block text-[10px] font-bold uppercase tracking-widest text-slate-300">Study sidekick</span></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500 text-slate-950" aria-hidden="true">
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9L12 2zM19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9L19 15z"/></svg>
+            </span>
+            <span className="max-w-0 overflow-hidden whitespace-nowrap text-sm font-bold text-amber-400 transition-all group-hover:max-w-[6rem] group-focus-within:max-w-[6rem]">Ask Auri</span>
           </button>
         </div>
       )}

@@ -249,7 +249,7 @@ const FlashcardsHub: React.FC<FlashcardsHubProps> = ({ user, isReadOnly = false,
         }
       }
     }));
-    return () => window.dispatchEvent(new CustomEvent('auri:screen-context', { detail: { context: null } }));
+    return () => { window.dispatchEvent(new CustomEvent('auri:screen-context', { detail: { context: null } })); };
   }, [activeCard, index, isRevealed]);
 
   useEffect(() => {

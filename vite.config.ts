@@ -22,7 +22,11 @@ export default defineConfig(() => {
       assetsDir: 'assets',
       rollupOptions: {
         output: {
-          assetFileNames: 'assets/[name].[ext]'
+          // Stylesheets get a content hash so browsers and the service worker never serve stale CSS.
+          // Other assets keep stable names because manifest.json and sw.js refer to /assets/logo.png.
+          assetFileNames: (assetInfo) => (
+            assetInfo.name?.endsWith('.css') ? 'assets/[name]-[hash][extname]' : 'assets/[name][extname]'
+          )
         }
       }
     },

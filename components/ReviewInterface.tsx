@@ -239,7 +239,7 @@ const ReviewInterface: React.FC<ReviewInterfaceProps> = ({ result, onExit }) => 
         }
       }
     }));
-    return () => window.dispatchEvent(new CustomEvent('auri:screen-context', { detail: { context: null } }));
+    return () => { window.dispatchEvent(new CustomEvent('auri:screen-context', { detail: { context: null } })); };
   }, [activeReviewedQuestion, activeReviewedSection?.name, currentQuestionIndex, result.attemptOptionOrders, reviewedUserAnswer]);
 
   const submitQuestionTag = async (includeNote: boolean) => {
@@ -385,8 +385,8 @@ Stored explanation: ${clip(activeReviewedQuestion.explanation || 'None provided.
         </aside>
 
         <main className="flex-1 flex flex-col p-4 md:p-10 overflow-hidden min-h-0">
-          <div className="flex-1 bg-white rounded-[2.5rem] md:rounded-[4rem] shadow-sm border border-slate-100 v2-scroll p-10 md:p-20">
-            <div className="mb-12 border-b border-slate-50 pb-6 flex justify-between items-center">
+          <div className="flex-1 bg-white rounded-[2.5rem] md:rounded-[4rem] shadow-sm border border-slate-100 v2-scroll p-6 md:p-10">
+            <div className="mb-6 border-b border-slate-50 pb-4 flex justify-between items-center gap-3">
                <span className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
                   {activeReviewedSection?.name} - Item {currentQuestionIndex + 1}
                </span>
@@ -417,7 +417,7 @@ Stored explanation: ${clip(activeReviewedQuestion.explanation || 'None provided.
                </div>
             </div>
 
-            <div className="question-text text-[17px] md:text-3xl font-bold text-slate-900 mb-8 leading-tight tracking-tight">
+            <div className="question-text text-[17px] md:text-2xl font-bold text-slate-900 mb-6 leading-snug tracking-tight">
               <ScientificText text={activeReviewedQuestion?.text || "Question unavailable for this attempt."} />
             </div>
 
@@ -438,7 +438,7 @@ Stored explanation: ${clip(activeReviewedQuestion.explanation || 'None provided.
               </div>
             )}
 
-            <div className="space-y-5">
+            <div className="space-y-3">
               {activeReviewedQuestion && getDisplayedOptions(
                 activeReviewedQuestion,
                 result.attemptOptionOrders?.[activeReviewedQuestion.id]
@@ -458,12 +458,12 @@ Stored explanation: ${clip(activeReviewedQuestion.explanation || 'None provided.
                 }
 
                 return (
-                  <div key={idx} className={`w-full text-left p-6 md:p-8 rounded-[2rem] border-2 transition-all flex items-center ${cardStyle}`}>
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mr-8 font-black text-lg flex-shrink-0 shadow-sm ${badgeStyle}`}>
+                  <div key={idx} className={`w-full text-left px-4 py-3 md:px-6 md:py-4 rounded-2xl border-2 transition-all flex items-center ${cardStyle}`}>
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center mr-4 md:mr-6 font-black text-base flex-shrink-0 shadow-sm ${badgeStyle}`}>
                       {String.fromCharCode(65 + idx)}
                     </div>
                     <div className="flex-1">
-                      <ScientificText text={option.text} className="text-lg md:text-xl font-bold" />
+                      <ScientificText text={option.text} className="text-base md:text-lg font-bold" />
                     </div>
                   </div>
                 );
@@ -471,7 +471,7 @@ Stored explanation: ${clip(activeReviewedQuestion.explanation || 'None provided.
             </div>
             
             {activeReviewedQuestion?.explanation && (
-              <div className="mt-16 p-10 bg-slate-950 rounded-[2.5rem] border-t-8 border-amber-500 text-white shadow-2xl relative overflow-hidden">
+              <div className="mt-8 p-6 md:p-8 bg-slate-950 rounded-[2.5rem] border-t-8 border-amber-500 text-white shadow-2xl relative overflow-hidden">
                 <h4 className="text-[11px] font-black text-amber-500 uppercase tracking-[0.4em] mb-6">Explanation</h4>
                 <div className="text-base text-slate-300 leading-relaxed relative z-10 italic">
                   <ScientificText text={activeReviewedQuestion.explanation!} />
@@ -485,7 +485,7 @@ Stored explanation: ${clip(activeReviewedQuestion.explanation || 'None provided.
         </main>
       </div>
 
-      <footer className="v2-shell bg-white border-t border-slate-100 p-6 md:p-10 px-10 md:px-20 flex justify-between items-center z-20 shrink-0 safe-bottom">
+      <footer className="v2-shell bg-white border-t border-slate-100 py-3 md:py-4 px-4 md:px-10 flex justify-between items-center z-20 shrink-0 safe-bottom">
         <div className="hidden sm:block text-xs font-black text-slate-400 uppercase tracking-[0.4em]">
            Aureus Medicos CBT Review
          </div>

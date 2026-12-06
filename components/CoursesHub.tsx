@@ -1010,8 +1010,8 @@ const CoursesHub: React.FC<CoursesHubProps> = ({ user, isReadOnly = false, onBac
                 </div>
               </div>
             </div>
-            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-              <p className="text-xs md:text-sm font-bold text-amber-900">
+            <div className="bg-[#fffbeb] border border-[#fde68a] rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+              <p className="text-xs md:text-sm font-bold text-[#78350f]">
                 {personalAnalytics.streakDays}-day streak. Study one topic today to keep it going.
               </p>
               <div className="flex items-center gap-1">

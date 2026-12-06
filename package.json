@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "typecheck": "tsc --noEmit -p .",
     "test": "node --test --experimental-strip-types \"tests/**/*.test.ts\"",
     "build": "vite build",
     "preview": "vite preview"

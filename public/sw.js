@@ -1,18 +1,15 @@
-const CACHE_NAME = 'aureus-medicos-cbt-v4';
+const CACHE_NAME = 'aureus-medicos-cbt-v5';
+// The rest of the app shell (hashed JS/CSS, icons, manifest) is discovered from index.html at install time.
 const STATIC_PATHS = [
   '/',
-  '/index.html',
-  '/manifest.json',
-  '/assets/logo.png',
-  '/index.css'
+  '/index.html'
 ];
 
 const CACHEABLE_CORS_ORIGINS = [
   'https://cdn.jsdelivr.net',
   'https://fonts.googleapis.com',
   'https://fonts.gstatic.com',
-  'https://www.gstatic.com',
-  'https://esm.sh'
+  'https://www.gstatic.com'
 ];
 
 const isCacheableResponse = (response) => {
@@ -57,7 +54,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     const shellAssets = await extractShellAssets();
-    await cache.addAll(shellAssets);
+    // Add one at a time so a single missing file cannot abort the whole install.
+    await Promise.all(shellAssets.map((path) => cache.add(path).catch(() => undefined)));
     self.skipWaiting();
   })());
 });
@@ -82,8 +80,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        const cache = await caches.open(CACHE_NAME);
-        cache.put('/index.html', response.clone());
+        if (response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put('/index.html', response.clone());
+        }
         return response;
       } catch {
         const cache = await caches.open(CACHE_NAME);
@@ -112,9 +112,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(
-    fetch(request).catch(() => caches.match(request))
-  );
+  // Everything else (Firestore, Auth, Auri, YouTube…) goes straight to the network untouched.
 });
 
 self.addEventListener('push', (event) => {
