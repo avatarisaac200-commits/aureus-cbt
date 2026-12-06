@@ -3,7 +3,6 @@ import { User, MockTest, ExamResult, QuizQuestion, SharedQuiz, CsvQuestionBundle
 import { db } from '../firebase';
 import { collection, query, where, onSnapshot, getDocs, getDocsFromServer, limit, addDoc, updateDoc, deleteDoc, doc, orderBy, setDoc } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
 import logo from '../assets/logo.png';
-import factsJson from '../data/facts.json';
 import { AppTheme, THEMES } from '../theme';
 import { toast } from './ui/Toast';
 import { buildOptionMetadata } from '../lib/examOptions';
@@ -73,18 +72,7 @@ interface TestLeaderboardRow {
   completedAt: string;
 }
 
-interface DailyFactEntry {
-  id: string;
-  text: string;
-  category: string;
-  difficulty: 'easy' | 'medium' | 'hard';
-  tags: string[];
-}
-
 const MAX_TEST_FOLDERS = 10;
-const DAILY_FACT_DISMISSED_PREFIX = 'dailyFactDismissed';
-const DAILY_FACT_NOTIFIED_PREFIX = 'dailyFactNotified';
-const DAILY_FACTS = Array.isArray(factsJson) ? factsJson as DailyFactEntry[] : [];
 const THEME_COLOR_FIELDS: Array<{ key: keyof CustomThemeConfig; label: string }> = [
   { key: 'bgStart', label: 'Background Start' },
   { key: 'bgEnd', label: 'Background End' },
@@ -97,27 +85,6 @@ const THEME_COLOR_FIELDS: Array<{ key: keyof CustomThemeConfig; label: string }>
   { key: 'card', label: 'Card' },
   { key: 'border', label: 'Border' }
 ];
-
-const getUtcDateKey = (date = new Date()) => {
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(date.getUTCDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-const getUtcDayNumber = (date = new Date()) => {
-  const utcMidnightMs = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-  return Math.floor(utcMidnightMs / 86400000);
-};
-
-const getDailyFact = (date = new Date()): DailyFactEntry | null => {
-  if (DAILY_FACTS.length === 0) return null;
-  const index = ((getUtcDayNumber(date) % DAILY_FACTS.length) + DAILY_FACTS.length) % DAILY_FACTS.length;
-  return DAILY_FACTS[index] || null;
-};
-
-const getDailyFactDismissedKey = (userId: string, dateKey: string) => `${DAILY_FACT_DISMISSED_PREFIX}:${userId}:${dateKey}`;
-const getDailyFactNotifiedKey = (userId: string, dateKey: string) => `${DAILY_FACT_NOTIFIED_PREFIX}:${userId}:${dateKey}`;
 
 const LeaderboardModal: React.FC<{ test: MockTest, onClose: () => void }> = ({ test, onClose }) => {
   const [topScores, setTopScores] = useState<TestLeaderboardRow[]>([]);
@@ -294,7 +261,6 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [profileTitle, setProfileTitle] = useState(user.title || '');
   const [profileAvatarUrl, setProfileAvatarUrl] = useState(user.avatarUrl || '');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
-  const [showDailyFact, setShowDailyFact] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreference[]>([]);
   const isStudent = user.role === 'student';
@@ -306,9 +272,6 @@ const Dashboard: React.FC<DashboardProps> = ({
   const licenseStatusLabel = user.subscriptionStatus === 'active'
     ? `Active${licenseEndsLabel ? ` (until: ${licenseEndsLabel})` : ''}`
     : (user.subscriptionStatus || 'inactive');
-  const dailyFactDateKey = getUtcDateKey();
-  const dailyFact = getDailyFact();
-  const dailyFactBadge = dailyFact?.category?.replace(/-/g, ' ') || 'daily fact';
   usePushNotifications(user, notificationsEnabled);
 
   useEffect(() => {
@@ -344,15 +307,6 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
     setPreferencesHydrated(true);
   }, [user.id]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !dailyFact) {
-      setShowDailyFact(false);
-      return;
-    }
-    const dismissed = window.localStorage.getItem(getDailyFactDismissedKey(user.id, dailyFactDateKey)) === '1';
-    setShowDailyFact(!dismissed);
-  }, [dailyFact, dailyFactDateKey, user.id]);
 
   useEffect(() => {
     setProfileName(user.name || '');
@@ -405,13 +359,6 @@ const Dashboard: React.FC<DashboardProps> = ({
     setNotificationsEnabled(next);
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(`notifications:${user.id}`, next ? 'on' : 'off');
-    }
-  };
-
-  const dismissDailyFact = () => {
-    setShowDailyFact(false);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(getDailyFactDismissedKey(user.id, dailyFactDateKey), '1');
     }
   };
 
@@ -1137,32 +1084,6 @@ const Dashboard: React.FC<DashboardProps> = ({
 
       <div ref={contentScrollRef} className="flex-1 v2-scroll p-4 md:p-12 pb-[110px] md:pb-24 safe-bottom">
         <div className="max-w-6xl mx-auto">
-          {activeTab === 'home' && showDailyFact && dailyFact && (
-            <div className="mb-6 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-sky-50 shadow-sm">
-              <div className="flex items-start gap-3 px-4 py-3 md:px-5">
-                <div className="shrink-0 w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black text-sm" aria-hidden="true">?</div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <p className="text-xs font-bold text-amber-700">Fact of the day</p>
-                    <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-500">{dailyFactBadge}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-500">{dailyFact.difficulty}</span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-slate-700">{dailyFact.text}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={dismissDailyFact}
-                  aria-label="Dismiss fact of the day"
-                  className="shrink-0 w-9 h-9 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-white"
-                >
-                  <svg className="w-4 h-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
-                  </svg>
-                </button>
-              </div>
-            </div>
-          )}
-
           {activeTab === 'home' && <div className="v3-hero-strip flex flex-col lg:flex-row justify-between items-center mb-6 gap-4 bg-white p-5 md:p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
             <div className="flex items-center gap-6">
               <img src={logo} alt="Logo" className="w-16 h-16" />

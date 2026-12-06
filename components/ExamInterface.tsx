@@ -350,6 +350,31 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
     return () => { window.dispatchEvent(new CustomEvent('auri:screen-context', { detail: { context: null } })); };
   }, [activeSection?.name, correctOptionId, currentAnswer, currentQuestion, currentQuestionIndex, displayedOptions, instantFeedback, isCurrentRevealed, view]);
 
+  // Keyboard shortcuts while answering: A–E pick an option, ←/→ move between questions.
+  useEffect(() => {
+    if (view !== 'testing' || !activeSection) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
+      if (showCalculator || document.querySelector('.confirm-overlay, .auri-fullscreen')) return;
+      if (event.key === 'ArrowRight') {
+        setCurrentQuestionIndex(prev => Math.min(activeSection.questionIds.length - 1, prev + 1));
+        return;
+      }
+      if (event.key === 'ArrowLeft') {
+        setCurrentQuestionIndex(prev => Math.max(0, prev - 1));
+        return;
+      }
+      const optionIndex = 'abcde'.indexOf(event.key.toLowerCase());
+      if (event.key.length === 1 && optionIndex >= 0 && displayedOptions[optionIndex]) {
+        selectAnswer(currentQuestionId, displayedOptions[optionIndex].id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   if (isPreparingQuestions) {
     return (
       <div className="v2-page h-full w-full flex flex-col items-center justify-center bg-slate-950 p-8 text-center">
@@ -394,7 +419,7 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
             )}
             <button
               onClick={exitToDashboard}
-              className="px-4 py-2 border border-slate-700 text-slate-100 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-slate-900/70"
+              className="px-4 py-2 border border-slate-300 text-[var(--text)] rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-slate-100"
             >
               Exit
             </button>
@@ -404,6 +429,10 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
         <main className="flex-1 v2-scroll p-6 md:p-12 safe-bottom">
           <div className="max-w-4xl mx-auto bg-white rounded-[2rem] shadow-xl border border-slate-100 p-8 md:p-12">
             <h2 className="text-2xl font-bold text-slate-950 mb-2 uppercase tracking-tight">Test Instructions</h2>
+            <p className="text-slate-600 text-sm mb-2">
+              {effectiveSections.reduce((total, section) => total + section.questionIds.length, 0)} questions
+              {isTimedMode ? ` · ${Math.round(test.totalDurationSeconds / 60)} minutes in total. The timer starts when you open your first section.` : ' · untimed.'}
+            </p>
             <p className="text-slate-400 text-xs font-bold uppercase tracking-widest mb-3">You can move between sections anytime from the lobby.</p>
             {instantFeedback && (
               <p className="text-emerald-700 text-xs font-bold uppercase tracking-widest mb-3">
@@ -458,7 +487,7 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
           </div>
         </div>
         <div className="flex items-center gap-4">
-          <button onClick={exitToDashboard} className="px-3 sm:px-4 py-2 border border-slate-700 text-slate-100 rounded-xl text-xs font-bold hover:bg-slate-900/70">Exit</button>
+          <button onClick={exitToDashboard} className="px-3 sm:px-4 py-2 border border-slate-300 text-[var(--text)] rounded-xl text-xs font-bold hover:bg-slate-100">Exit</button>
           {isTimedMode ? (
             <div className={`font-mono text-xl font-bold bg-slate-900 px-4 py-1.5 rounded-xl border border-slate-800 ${timerToneClass}`}>{formatTime(timeRemaining)}</div>
           ) : (
@@ -580,8 +609,8 @@ const ExamInterface: React.FC<ExamInterfaceProps> = ({ test, user, instantFeedba
         </aside>
       </div>
 
-      <footer className="v2-shell bg-white border-t border-slate-100 p-4 sm:p-6 flex flex-col gap-3 justify-between items-center z-20 shrink-0 safe-bottom sticky bottom-0">
-         <div className="hidden sm:block text-xs font-semibold text-slate-500">You can return to the section lobby at any time.</div>
+      <footer className="v2-shell bg-white border-t border-slate-100 px-4 py-3 sm:px-6 flex flex-col sm:flex-row gap-3 justify-between items-center z-20 shrink-0 safe-bottom sticky bottom-0">
+         <div className="hidden lg:block text-xs font-semibold text-slate-500">Shortcuts: A–E to answer, ← → to move</div>
          <div className="flex gap-2 w-full sm:w-auto">
            <button onClick={() => setCurrentQuestionIndex(prev => Math.max(0, prev - 1))} disabled={currentQuestionIndex === 0} className="flex-1 px-6 py-3 border-2 border-slate-100 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-slate-50 disabled:opacity-30">Prev</button>
            <button onClick={() => setCurrentQuestionIndex(prev => Math.min(activeSection.questionIds.length - 1, prev + 1))} disabled={currentQuestionIndex === activeSection.questionIds.length - 1} className="flex-1 px-6 py-3 border-2 border-slate-100 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-slate-50 disabled:opacity-30">Next</button>
