@@ -9,7 +9,6 @@ import {
   CourseSession,
   ExamResult,
   FriendRequest,
-  Friendship,
   ForumThread,
   MockTest,
   NotificationPreference,
@@ -200,7 +199,6 @@ const AdminAnalytics: React.FC = () => {
   const [communityProfiles, setCommunityProfiles] = useState<CommunityProfile[]>([]);
   const [forumThreads, setForumThreads] = useState<ForumThread[]>([]);
   const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
-  const [friendships, setFriendships] = useState<Friendship[]>([]);
   const [licenseKeys, setLicenseKeys] = useState<LicenseKeyRow[]>([]);
   const [pushSubscriptions, setPushSubscriptions] = useState<PushSubscriptionRow[]>([]);
   const [loadWarnings, setLoadWarnings] = useState<string[]>([]);
@@ -253,7 +251,6 @@ const AdminAnalytics: React.FC = () => {
         loadedCommunityProfiles,
         loadedForumThreads,
         loadedFriendRequests,
-        loadedFriendships,
         loadedLicenseKeys,
         loadedPushSubscriptions
       ] = await Promise.all([
@@ -276,7 +273,6 @@ const AdminAnalytics: React.FC = () => {
         loadCollection<CommunityProfile>('communityProfiles', 5000),
         loadCollection<ForumThread>('forumThreads', 3000),
         loadCollection<FriendRequest>('friendRequests', 5000),
-        loadCollection<Friendship>('friendships', 5000),
         loadCollection<LicenseKeyRow>('licenseKeys', 5000),
         loadCollection<PushSubscriptionRow>('pushSubscriptions', 5000)
       ]);
@@ -303,7 +299,6 @@ const AdminAnalytics: React.FC = () => {
       setCommunityProfiles(loadedCommunityProfiles);
       setForumThreads(loadedForumThreads);
       setFriendRequests(loadedFriendRequests);
-      setFriendships(loadedFriendships);
       setLicenseKeys(loadedLicenseKeys);
       setPushSubscriptions(loadedPushSubscriptions);
       setLoadWarnings(warnings);
@@ -777,7 +772,6 @@ const AdminAnalytics: React.FC = () => {
       forumThreads: rangeForumThreads.length,
       forumReplies: forumThreads.reduce((sum, thread) => sum + Number(thread.replyCount || 0), 0),
       friendRequests: rangeFriendRequests.length,
-      friendships: friendships.length,
       licenseKeys: licenseKeys.length,
       redeemedKeys,
       keysCreated,
@@ -797,7 +791,6 @@ const AdminAnalytics: React.FC = () => {
     filteredResults,
     forumThreads,
     friendRequests,
-    friendships,
     licenseKeys,
     notificationPreferences,
     notifications,
@@ -997,8 +990,14 @@ const AdminAnalytics: React.FC = () => {
       </div>
 
       {isLoading ? (
-        <div className="bg-white border border-slate-100 rounded-[2rem] p-12 text-center text-slate-400 text-xs font-bold uppercase tracking-widest">
-          Loading analytics...
+        <div className="space-y-4" role="status" aria-live="polite">
+          <p className="text-sm font-semibold text-slate-500">Crunching results, tests and learners… this can take up to half a minute.</p>
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div key={index} className="h-28 rounded-2xl bg-white border border-slate-100 animate-pulse" />
+            ))}
+          </div>
+          <div className="h-64 rounded-2xl bg-white border border-slate-100 animate-pulse" />
         </div>
       ) : (
         <>
@@ -1024,7 +1023,7 @@ const AdminAnalytics: React.FC = () => {
               <MetricTile label="Video Learners" value={fmtNumber(ecosystem.videoLearners)} sub={`${fmtNumber(ecosystem.videoCompletions)} completions`} />
               <MetricTile label="Attendance" value={fmtPct(ecosystem.attendanceWindowCompletion)} sub={`${fmtNumber(ecosystem.dailyStrikes)} strike days`} />
               <MetricTile label="Notifications" value={fmtPct(ecosystem.notificationReadRate)} sub={`${fmtNumber(ecosystem.unreadNotifications)} unread`} />
-              <MetricTile label="Community" value={fmtNumber(ecosystem.forumThreads + ecosystem.friendRequests)} sub={`${fmtNumber(ecosystem.friendships)} friendships`} />
+              <MetricTile label="Community" value={fmtNumber(ecosystem.forumThreads + ecosystem.friendRequests)} sub={`${fmtNumber(ecosystem.forumThreads)} threads · ${fmtNumber(ecosystem.friendRequests)} friend requests`} />
             </div>
           </div>
 

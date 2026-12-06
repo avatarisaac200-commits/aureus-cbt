@@ -14,17 +14,15 @@ interface RootAdminDashboardProps {
   onLogout: () => void;
   onSwitchToStudent: () => void;
   onSwitchToAdmin: () => void;
-  onGoToImport: () => void;
-  onGoToAnalytics: () => void;
 }
 
-const RootAdminDashboard: React.FC<RootAdminDashboardProps> = ({ user, onLogout, onSwitchToStudent, onSwitchToAdmin, onGoToImport, onGoToAnalytics }) => {
+const RootAdminDashboard: React.FC<RootAdminDashboardProps> = ({ user, onLogout, onSwitchToStudent, onSwitchToAdmin }) => {
   const [admins, setAdmins] = useState<User[]>([]);
   const [verificationQueue, setVerificationQueue] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
+  const [clearingStrikes, setClearingStrikes] = useState(false);
   const [adminsLoaded, setAdminsLoaded] = useState(false);
   const [pendingLoaded, setPendingLoaded] = useState(false);
-  const [activeView, setActiveView] = useState<'staff' | 'tools'>('staff');
   
   const [newEmail, setNewEmail] = useState('');
   const [newPass, setNewPass] = useState('');
@@ -59,6 +57,11 @@ const RootAdminDashboard: React.FC<RootAdminDashboardProps> = ({ user, onLogout,
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchPendingVerification();
+    fetchAdmins();
+  }, []);
 
   const handleCreateAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,7 +131,7 @@ const RootAdminDashboard: React.FC<RootAdminDashboardProps> = ({ user, onLogout,
     });
     if (!ok) return;
 
-    setLoading(true);
+    setClearingStrikes(true);
     try {
       const [membersSnap, blacklistSnap] = await Promise.all([
         getDocs(query(collection(db, 'brainstormMembers'), limit(3000))),
@@ -166,150 +169,134 @@ const RootAdminDashboard: React.FC<RootAdminDashboardProps> = ({ user, onLogout,
     } catch (err: any) {
       toast.error('Reset failed', err?.message || 'Could not clear attendance strikes.');
     } finally {
-      setLoading(false);
+      setClearingStrikes(false);
     }
   };
 
+  const inputClass = 'w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-amber-500 outline-none';
+
   return (
     <div className="v2-page flex-1 w-full bg-slate-50 flex flex-col overflow-hidden min-h-0">
-      <div className="v2-shell bg-white border-b border-slate-100 p-6 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0 safe-top">
+      <header className="v2-shell bg-white border-b border-slate-100 px-6 py-4 flex flex-col md:flex-row justify-between md:items-center gap-4 shrink-0 safe-top">
         <div className="flex items-center gap-4">
-          <img src={logo} className="w-14 h-14" alt="Logo" />
+          <img src={logo} className="w-11 h-11" alt="Logo" />
           <div>
-            <h1 className="text-xl font-bold text-slate-900 uppercase tracking-tight leading-none">Root Admin</h1>
-            <p className="text-xs font-bold text-amber-600 uppercase tracking-widest mt-1">Full System Access</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-600">Root admin</p>
+            <h1 className="text-xl font-bold text-slate-900 leading-tight">Staff and system</h1>
           </div>
         </div>
-        <div className="flex gap-2">
-          <button onClick={onSwitchToAdmin} className="px-5 py-2.5 text-xs font-bold text-slate-600 border border-slate-200 rounded-xl uppercase tracking-widest hover:bg-slate-50 transition-all">Admin Dashboard</button>
-          <button onClick={onSwitchToStudent} className="px-5 py-2.5 text-xs font-bold text-slate-600 border border-slate-200 rounded-xl uppercase tracking-widest hover:bg-slate-50 transition-all">Student View</button>
-          <button onClick={onLogout} className="px-5 py-2.5 text-xs font-bold text-red-600 border border-red-50 rounded-xl uppercase tracking-widest hover:bg-red-50 transition-all">Logout</button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={onSwitchToAdmin} className="px-4 py-2.5 text-sm font-semibold bg-slate-950 text-amber-500 rounded-xl">Open admin panel</button>
+          <button onClick={onSwitchToStudent} className="px-4 py-2.5 text-sm font-semibold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50">Student view</button>
+          <button onClick={onLogout} className="px-4 py-2.5 text-sm font-semibold text-red-600 border border-red-100 rounded-xl hover:bg-red-50">Log out</button>
         </div>
-      </div>
-
-      <nav className="flex bg-white px-6 border-b border-slate-100 overflow-x-auto no-scrollbar">
-        <button onClick={() => setActiveView('staff')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeView === 'staff' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50/50' : 'text-slate-400 hover:text-slate-600'}`}>Manage Admins</button>
-        <button onClick={() => setActiveView('tools')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeView === 'tools' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50/50' : 'text-slate-400 hover:text-slate-600'}`}>System Tools</button>
-      </nav>
+      </header>
 
       <div className="flex-1 p-6 md:p-10 v2-scroll safe-bottom">
-        {activeView === 'tools' ? (
-          <div className="max-w-4xl mx-auto">
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="bg-white p-10 rounded-[2rem] border border-slate-100 shadow-xl flex flex-col group hover:border-amber-500 transition-all cursor-pointer" onClick={onGoToAnalytics}>
-                   <div className="w-16 h-16 bg-emerald-50 rounded-2xl flex items-center justify-center mb-8">
-                      <svg className="w-8 h-8 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3v18h18M8 14l3-3 3 2 4-5"></path></svg>
-                   </div>
-                   <h3 className="text-xl font-bold text-slate-950 mb-3 uppercase tracking-tight">Analytics Center</h3>
-                   <p className="text-xs text-slate-400 mb-10 italic">Performance trends, outcomes, and question insights.</p>
-                   <button className="w-full py-5 bg-slate-950 text-amber-500 rounded-2xl font-bold uppercase text-xs tracking-widest shadow-2xl hover:bg-slate-900 transition-all">Open Analytics</button>
-                </div>
-                <div className="bg-white p-10 rounded-[2rem] border border-slate-100 shadow-xl flex flex-col group hover:border-amber-500 transition-all cursor-pointer" onClick={onGoToImport}>
-                   <div className="w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center mb-8">
-                      <svg className="w-8 h-8 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                   </div>
-                   <h3 className="text-xl font-bold text-slate-950 mb-3 uppercase tracking-tight">AI PDF Uploader</h3>
-                   <p className="text-xs text-slate-400 mb-10 italic">Automatically parse questions from PDFs.</p>
-                   <button className="w-full py-5 bg-slate-950 text-amber-500 rounded-2xl font-bold uppercase text-xs tracking-widest shadow-2xl hover:bg-slate-900 transition-all">Open PDF Tool</button>
-                </div>
-                <div className="bg-white p-10 rounded-[2rem] border border-red-100 shadow-xl flex flex-col">
-                   <div className="w-16 h-16 bg-red-50 rounded-2xl flex items-center justify-center mb-8">
-                      <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v3m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"></path></svg>
-                   </div>
-                   <h3 className="text-xl font-bold text-slate-950 mb-3 uppercase tracking-tight">Clear Attendance Strikes</h3>
-                   <p className="text-xs text-slate-400 mb-10 italic">Root-admin-only global reset for attendance strike counts and attendance blacklist entries.</p>
-                   <button
-                     onClick={handleClearGlobalAttendanceStrikes}
-                     disabled={loading}
-                     className="w-full py-5 bg-red-600 text-white rounded-2xl font-bold uppercase text-xs tracking-widest shadow-2xl hover:bg-red-700 transition-all disabled:opacity-40"
-                   >
-                     {loading ? 'Working...' : 'Clear All Attendance Strikes'}
-                   </button>
-                </div>
-             </div>
-          </div>
-        ) : (
-          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-10">
-            <div className="lg:col-span-1">
-              <div className="bg-white p-10 rounded-[2rem] border border-slate-100 shadow-2xl sticky top-0">
-                <h2 className="text-xl font-bold text-slate-950 mb-8 uppercase tracking-tight">Register Admin</h2>
-                <form onSubmit={handleCreateAdmin} className="space-y-4">
-                  <div>
-                    <label htmlFor="root-admin-name">Full Name</label>
-                    <input id="root-admin-name" value={newName} onChange={e => setNewName(e.target.value)} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold focus:ring-2 focus:ring-amber-500 outline-none" placeholder="Full Name" required />
-                  </div>
-                  <div>
-                    <label htmlFor="root-admin-email">Email</label>
-                    <input id="root-admin-email" type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold focus:ring-2 focus:ring-amber-500 outline-none" placeholder="Email" required />
-                  </div>
-                  <div>
-                    <label htmlFor="root-admin-password">Password</label>
-                    <input id="root-admin-password" type="password" value={newPass} onChange={e => setNewPass(e.target.value)} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold focus:ring-2 focus:ring-amber-500 outline-none" placeholder="Password" required />
-                  </div>
-                  <button disabled={loading} className="w-full py-5 bg-slate-950 text-amber-500 rounded-2xl font-bold uppercase text-xs tracking-widest shadow-xl hover:bg-slate-900 transition-all">Create Admin</button>
-                </form>
-              </div>
+        <div className="max-w-6xl mx-auto space-y-8">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white rounded-2xl border border-slate-100 p-5">
+              <p className="text-xs font-semibold text-slate-500">Admins</p>
+              <p className="mt-1 text-3xl font-bold text-slate-900">{adminsLoaded ? admins.length : '–'}</p>
             </div>
-            <div className="lg:col-span-2 space-y-4">
-              <div className="bg-white p-6 rounded-[1.5rem] border border-slate-100 shadow-sm">
-                <div className="flex items-center justify-between gap-3 mb-4">
-                  <h2 className="text-xl font-bold text-slate-950 uppercase tracking-tight">Pending Verification</h2>
-                  <button onClick={fetchPendingVerification} className="px-4 py-2 text-xs font-bold text-slate-600 border border-slate-200 rounded-xl uppercase tracking-widest hover:bg-slate-50 transition-all">Load Pending</button>
+            <div className="bg-white rounded-2xl border border-slate-100 p-5">
+              <p className="text-xs font-semibold text-slate-500">Awaiting verification</p>
+              <p className={`mt-1 text-3xl font-bold ${verificationQueue.length > 0 ? 'text-amber-600' : 'text-slate-900'}`}>{pendingLoaded ? verificationQueue.length : '–'}</p>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-100 p-5">
+              <p className="text-xs font-semibold text-slate-500">Signed in as</p>
+              <p className="mt-1 text-base font-bold text-slate-900 truncate">{user.name || user.email}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+            <div className="bg-white p-7 rounded-2xl border border-slate-100 shadow-sm lg:sticky lg:top-0">
+              <h2 className="text-lg font-bold text-slate-950">Add an admin</h2>
+              <p className="mt-1 mb-5 text-sm text-slate-500">They get a verification email and can sign in straight away.</p>
+              <form onSubmit={handleCreateAdmin} className="space-y-4" autoComplete="off">
+                <div>
+                  <label htmlFor="root-admin-name" className="block mb-1.5 text-xs font-semibold text-slate-600">Full name</label>
+                  <input id="root-admin-name" name="new-admin-name" autoComplete="off" value={newName} onChange={e => setNewName(e.target.value)} className={inputClass} required />
                 </div>
-                <div className="space-y-3">
+                <div>
+                  <label htmlFor="root-admin-email" className="block mb-1.5 text-xs font-semibold text-slate-600">Email</label>
+                  <input id="root-admin-email" name="new-admin-email" type="email" autoComplete="off" value={newEmail} onChange={e => setNewEmail(e.target.value)} className={inputClass} required />
+                </div>
+                <div>
+                  <label htmlFor="root-admin-password" className="block mb-1.5 text-xs font-semibold text-slate-600">Temporary password</label>
+                  <input id="root-admin-password" name="new-admin-password" type="password" autoComplete="new-password" minLength={6} value={newPass} onChange={e => setNewPass(e.target.value)} className={inputClass} required />
+                </div>
+                <button disabled={loading} className="w-full py-3.5 bg-slate-950 text-amber-500 rounded-xl font-bold text-sm disabled:opacity-50">Create admin</button>
+              </form>
+            </div>
+
+            <div className="lg:col-span-2 space-y-8">
+              <section className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+                <div className="flex items-center justify-between gap-3 mb-4">
+                  <h2 className="text-lg font-bold text-slate-950">Awaiting email verification</h2>
+                  <button onClick={fetchPendingVerification} disabled={loading} className="px-3 py-2 text-xs font-semibold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50">Refresh</button>
+                </div>
+                <div className="space-y-2 max-h-80 overflow-y-auto">
                   {verificationQueue.map(account => (
-                    <div key={account.id} className="flex items-center justify-between gap-3 border border-slate-100 rounded-xl p-3">
-                      <div>
-                        <p className="text-sm font-bold text-slate-900">{account.name || 'Unnamed User'}</p>
-                        <p className="text-xs font-bold text-slate-500 uppercase">{account.email} - {account.role}</p>
+                    <div key={account.id} className="flex items-center justify-between gap-3 border border-slate-100 rounded-xl px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">{account.name || 'Unnamed user'}</p>
+                        <p className="text-xs text-slate-500 truncate">{account.email} · {account.role}</p>
                       </div>
-                      <button
-                        onClick={() => handleVerifyUser(account)}
-                        className="px-4 py-2 bg-slate-950 text-amber-500 rounded-xl font-bold uppercase text-xs tracking-widest"
-                      >
-                        Verify
-                      </button>
+                      <button onClick={() => handleVerifyUser(account)} className="shrink-0 px-4 py-2 bg-slate-950 text-amber-500 rounded-xl font-semibold text-xs">Verify</button>
                     </div>
                   ))}
-                  {verificationQueue.length === 0 && pendingLoaded && !loading && (
-                    <p className="text-slate-400 font-bold uppercase text-xs tracking-widest italic">No pending users.</p>
+                  {verificationQueue.length === 0 && pendingLoaded && (
+                    <p className="text-sm text-slate-400">Everyone is verified.</p>
                   )}
-                  {!pendingLoaded && !loading && (
-                    <p className="text-slate-400 font-bold uppercase text-xs tracking-widest italic">Click "Load Pending" to fetch pending verification users.</p>
-                  )}
+                  {!pendingLoaded && <p className="text-sm text-slate-400 animate-pulse">Loading…</p>}
                 </div>
-              </div>
-              <div className="flex items-center justify-between gap-3 mb-2">
-                <h2 className="text-xl font-bold text-slate-950 uppercase tracking-tight">Registered Admins</h2>
-                <button onClick={fetchAdmins} className="px-4 py-2 text-xs font-bold text-slate-600 border border-slate-200 rounded-xl uppercase tracking-widest hover:bg-slate-50 transition-all">Load Admins</button>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {admins.map(admin => (
-                  <div key={admin.id} className="bg-white p-6 rounded-[1.5rem] border border-slate-100 shadow-sm flex flex-col justify-between hover:border-amber-200 transition-all group">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-950 uppercase leading-none">{admin.name}</h3>
-                      <p className="text-xs text-amber-600 font-bold uppercase mt-2">{admin.email}</p>
+              </section>
+
+              <section>
+                <div className="flex items-center justify-between gap-3 mb-4">
+                  <h2 className="text-lg font-bold text-slate-950">Admins</h2>
+                  <button onClick={fetchAdmins} disabled={loading} className="px-3 py-2 text-xs font-semibold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50">Refresh</button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {admins.map(admin => (
+                    <div key={admin.id} className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
+                      <div className="w-11 h-11 shrink-0 rounded-full bg-amber-100 text-amber-700 font-bold flex items-center justify-center">
+                        {(admin.name || admin.email || '?').trim().charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-slate-950 truncate">{admin.name || 'Unnamed admin'}</p>
+                        <p className="text-xs text-slate-500 truncate">{admin.email}</p>
+                      </div>
+                      <button onClick={() => handleDeleteAdmin(admin.id)} className="shrink-0 text-xs font-semibold text-red-500 hover:underline">Remove</button>
                     </div>
-                    <button onClick={() => handleDeleteAdmin(admin.id)} className="mt-6 text-xs font-bold text-red-500 uppercase tracking-widest hover:underline text-left transition-all">Remove Admin</button>
+                  ))}
+                  {admins.length === 0 && adminsLoaded && (
+                    <p className="col-span-full text-sm text-slate-400">No admins registered yet.</p>
+                  )}
+                  {!adminsLoaded && <p className="col-span-full text-sm text-slate-400 animate-pulse">Loading…</p>}
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-red-200 bg-[#fff5f5] p-6">
+                <h2 className="text-lg font-bold text-red-700">Danger zone</h2>
+                <div className="mt-3 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">Clear all attendance strikes</p>
+                    <p className="text-sm text-slate-600">Resets every strike count and empties the attendance blacklist for all users.</p>
                   </div>
-                ))}
-                {admins.length === 0 && adminsLoaded && !loading && (
-                  <div className="col-span-full py-20 text-center bg-white rounded-2xl border border-slate-100">
-                    <p className="text-slate-400 font-bold uppercase text-xs tracking-widest italic">No admins registered yet.</p>
-                  </div>
-                )}
-                {!adminsLoaded && !loading && (
-                  <div className="col-span-full py-20 text-center bg-white rounded-2xl border border-slate-100">
-                    <p className="text-slate-400 font-bold uppercase text-xs tracking-widest italic">Click "Load Admins" to fetch staff accounts.</p>
-                  </div>
-                )}
-                {loading && (
-                  <div className="col-span-full py-10 text-center text-amber-500 font-bold uppercase text-xs animate-pulse">Loading list...</div>
-                )}
-              </div>
+                  <button
+                    onClick={handleClearGlobalAttendanceStrikes}
+                    disabled={clearingStrikes}
+                    className="shrink-0 px-5 py-3 bg-red-600 text-white rounded-xl font-bold text-sm hover:bg-red-700 disabled:opacity-40"
+                  >
+                    {clearingStrikes ? 'Working…' : 'Clear strikes'}
+                  </button>
+                </div>
+              </section>
             </div>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

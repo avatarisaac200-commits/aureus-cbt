@@ -1694,6 +1694,7 @@ const App: React.FC = () => {
           onLogout={() => auth.signOut()} 
           onSwitchToStudent={() => setCurrentView('dashboard')}
           onOpenCourses={() => setCurrentView('courses')}
+          onOpenRootAdmin={() => setCurrentView('root-admin')}
         />
       )}
       {currentView === 'root-admin' && currentUser && (
@@ -1702,8 +1703,6 @@ const App: React.FC = () => {
           onLogout={() => auth.signOut()} 
           onSwitchToStudent={() => setCurrentView('dashboard')}
           onSwitchToAdmin={() => { setAdminDefaultTab('questions'); setCurrentView('admin'); }}
-          onGoToImport={() => { setAdminDefaultTab('import'); setCurrentView('admin'); }}
-          onGoToAnalytics={() => { setAdminDefaultTab('analytics'); setCurrentView('admin'); }}
         />
       )}
       {currentView === 'exam' && activeTest && currentUser && (

@@ -18,9 +18,39 @@ interface AdminDashboardProps {
   onLogout: () => void;
   onSwitchToStudent: () => void;
   onOpenCourses?: () => void;
+  onOpenRootAdmin?: () => void;
 }
 
 type AdminTab = 'questions' | 'create-test' | 'tests' | 'flashcards' | 'import' | 'analytics' | 'videos' | 'attendance' | 'license-keys';
+
+const ADMIN_TAB_STORAGE_KEY = 'admin:activeTab';
+type TestListFilter = 'all' | 'live' | 'paused' | 'archived';
+const matchesTestFilter = (test: MockTest, filter: TestListFilter) => {
+  const isPaused = Boolean((test as any).isPaused);
+  if (filter === 'archived') return Boolean(test.isArchived);
+  if (filter === 'paused') return isPaused && !test.isArchived;
+  if (filter === 'live') return !isPaused && !test.isArchived;
+  return true;
+};
+const ADMIN_NAV: Array<{ group: string; items: Array<{ id: AdminTab; label: string; hint: string; icon: string; rootOnly?: boolean }> }> = [
+  { group: 'Insights', items: [
+    { id: 'analytics', label: 'Analytics', hint: 'How learners and tests are performing', icon: 'M4 19V5m0 14h16M8 15l3-3 3 2 5-6' }
+  ] },
+  { group: 'Tests', items: [
+    { id: 'tests', label: 'Tests', hint: 'Edit, pause, archive and share published tests', icon: 'M9 5h10M9 12h10M9 19h10M5 5h.01M5 12h.01M5 19h.01' },
+    { id: 'create-test', label: 'Create test', hint: 'Build a new test from the bank or a CSV', icon: 'M12 5v14M5 12h14' },
+    { id: 'questions', label: 'Question bank', hint: 'Search, edit and review reported questions', icon: 'M4 6a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm5 4a3 3 0 115 2c-.8.5-2 1-2 2m0 3h.01' },
+    { id: 'import', label: 'Import', hint: 'Bring questions in from a CSV or PDF', icon: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14' }
+  ] },
+  { group: 'Study content', items: [
+    { id: 'flashcards', label: 'Flashcards', hint: 'Curated decks students can study', icon: 'M7 4h10a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2zm2 5h6m-6 4h4' },
+    { id: 'videos', label: 'Videos', hint: 'Recorded classes and lessons', icon: 'M15 10l4.5-2.5v9L15 14M5 7h8a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2V9a2 2 0 012-2z' }
+  ] },
+  { group: 'Operations', items: [
+    { id: 'attendance', label: 'Attendance', hint: 'Check-in windows for the attendance portal', icon: 'M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z' },
+    { id: 'license-keys', label: 'License keys', hint: 'Activation keys and the free-access deadline', icon: 'M15 7a3 3 0 11-6 0 3 3 0 016 0zm-3 3v11m0-4h3m-3-3h2', rootOnly: true }
+  ] }
+];
 type StagedQuestion = Omit<Question, 'id' | 'createdAt' | 'createdBy'> & { selected?: boolean };
 type EditableCsvQuestion = StagedQuestion & { id: string };
 type EditingMediaTarget =
@@ -587,12 +617,26 @@ const extractQuestionsFromPdfTextFallback = (rawText: string): StagedQuestion[] 
 };
 
 
-const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'questions', onLogout, onSwitchToStudent, onOpenCourses }) => {
+const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'questions', onLogout, onSwitchToStudent, onOpenCourses, onOpenRootAdmin }) => {
   const notify = (message: string) => {
     toast.info('Notice', String(message));
   };
   const canManageKeys = user.role === 'root-admin';
-  const [activeTab, setActiveTab] = useState<AdminTab>(canManageKeys || initialTab !== 'license-keys' ? initialTab : 'questions');
+  const [activeTab, setActiveTabState] = useState<AdminTab>(() => {
+    let stored: string | null = null;
+    try { stored = window.sessionStorage.getItem(ADMIN_TAB_STORAGE_KEY); } catch { stored = null; }
+    const knownTabs = ADMIN_NAV.flatMap(group => group.items.map(item => item.id)) as string[];
+    const preferred = (stored && knownTabs.includes(stored) ? stored : initialTab) as AdminTab;
+    return canManageKeys || preferred !== 'license-keys' ? preferred : 'questions';
+  });
+  const adminScrollRef = useRef<HTMLDivElement>(null);
+  const setActiveTab = (tab: AdminTab) => {
+    setActiveTabState(tab);
+    try { window.sessionStorage.setItem(ADMIN_TAB_STORAGE_KEY, tab); } catch { /* storage unavailable */ }
+  };
+  useEffect(() => {
+    adminScrollRef.current?.scrollTo({ top: 0 });
+  }, [activeTab]);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
@@ -617,6 +661,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
   const [flashcardPublished, setFlashcardPublished] = useState(true);
   const [flashcardSaving, setFlashcardSaving] = useState(false);
   const [managedTests, setManagedTests] = useState<MockTest[]>([]);
+  const [testListQuery, setTestListQuery] = useState('');
+  const [testListFilter, setTestListFilter] = useState<TestListFilter>('all');
   const [managedTestsLoading, setManagedTestsLoading] = useState(false);
   const [editingTestId, setEditingTestId] = useState<string | null>(null);
   const [editingTest, setEditingTest] = useState<MockTest | null>(null);
@@ -2621,43 +2667,74 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
     }
   };
 
+  const normalizedTestQuery = testListQuery.trim().toLowerCase();
+  const visibleManagedTests = managedTests.filter(test =>
+    matchesTestFilter(test, testListFilter) &&
+    (!normalizedTestQuery || `${test.name} ${test.description || ''}`.toLowerCase().includes(normalizedTestQuery))
+  );
+  const activeNavItem = ADMIN_NAV.flatMap(group => group.items).find(item => item.id === activeTab);
+
   return (
-    <div className="v2-page flex-1 w-full bg-slate-50 flex flex-col overflow-hidden min-h-0">
-      <div className="v2-shell bg-white border-b border-slate-100 p-6 flex justify-between items-center shrink-0 safe-top shadow-sm z-10">
-        <div className="flex items-center gap-4">
-          <img src={logo} className="w-10 h-10" alt="Logo" />
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 leading-none">Admin Panel</h1>
-            <div className="flex items-center gap-2 mt-1">
-               <span className={`w-2 h-2 rounded-full ${dbError ? 'bg-red-500' : 'bg-emerald-500'} animate-pulse`}></span>
-               <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">{dbError || 'Connected'}</span>
-            </div>
+    <div className="v2-page admin-shell flex-1 w-full bg-slate-50 flex flex-col md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] overflow-hidden min-h-0">
+      <header className="v2-shell md:col-span-2 bg-white border-b border-slate-100 px-4 md:px-6 py-4 flex justify-between items-center gap-4 shrink-0 safe-top z-10">
+        <div className="flex items-center gap-3 min-w-0">
+          <img src={logo} className="w-10 h-10 shrink-0" alt="Logo" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-600">{canManageKeys ? 'Root admin' : 'Admin'}</p>
+            <h1 className="text-lg font-bold text-slate-900 leading-tight truncate">{activeNavItem?.label || 'Admin panel'}</h1>
+            <p className="hidden lg:block text-xs text-slate-500 truncate">{activeNavItem?.hint}</p>
           </div>
         </div>
-        <div className="flex gap-2">
-          {onOpenCourses && (
-            <button onClick={onOpenCourses} className="px-5 py-2 text-xs font-bold text-emerald-700 border border-emerald-100 rounded-xl hover:bg-emerald-50 uppercase tracking-widest">Courses</button>
+        <div className="flex items-center gap-2 shrink-0">
+          {dbError && (
+            <span className="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 text-red-600 text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>Connection problem
+            </span>
           )}
-          <button onClick={onSwitchToStudent} className="px-5 py-2 text-xs font-bold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50 uppercase tracking-widest">Student View</button>
-          <button onClick={onLogout} className="px-5 py-2 text-xs font-bold text-red-600 border border-red-50 rounded-xl hover:bg-red-50 uppercase tracking-widest">Logout</button>
+          {canManageKeys && onOpenRootAdmin && (
+            <button onClick={onOpenRootAdmin} className="hidden sm:block px-4 py-2 text-sm font-semibold text-amber-700 border border-amber-200 rounded-xl hover:bg-amber-50">Staff</button>
+          )}
+          {onOpenCourses && (
+            <button onClick={onOpenCourses} className="hidden sm:block px-4 py-2 text-sm font-semibold text-emerald-700 border border-emerald-200 rounded-xl hover:bg-emerald-50">Courses</button>
+          )}
+          <button onClick={onSwitchToStudent} className="px-4 py-2 text-sm font-semibold text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50">Student view</button>
+          <button onClick={onLogout} className="px-4 py-2 text-sm font-semibold text-red-600 border border-red-100 rounded-xl hover:bg-red-50">Log out</button>
         </div>
-      </div>
+      </header>
 
-      <nav className="flex bg-white px-6 border-b border-slate-100 shrink-0 overflow-x-auto no-scrollbar">
-        <button onClick={() => setActiveTab('analytics')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeTab === 'analytics' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50' : 'text-slate-400'}`}>Analytics</button>
-        <button onClick={() => setActiveTab('videos')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeTab === 'videos' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50' : 'text-slate-400'}`}>Videos</button>
-        <button onClick={() => setActiveTab('questions')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeTab === 'questions' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50' : 'text-slate-400'}`}>Question Bank</button>
-        <button onClick={() => setActiveTab('create-test')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeTab === 'create-test' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50' : 'text-slate-400'}`}>Create Test</button>
-        <button onClick={() => setActiveTab('tests')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeTab === 'tests' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50' : 'text-slate-400'}`}>Tests</button>
-        <button onClick={() => setActiveTab('flashcards')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeTab === 'flashcards' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50' : 'text-slate-400'}`}>Flashcards</button>
-        <button onClick={() => setActiveTab('import')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeTab === 'import' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50' : 'text-slate-400'}`}>Import</button>
-        <button onClick={() => setActiveTab('attendance')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeTab === 'attendance' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50' : 'text-slate-400'}`}>Attendance</button>
-        {canManageKeys && (
-          <button onClick={() => setActiveTab('license-keys')} className={`px-8 py-4 text-xs font-bold uppercase tracking-widest transition-all ${activeTab === 'license-keys' ? 'border-b-4 border-amber-500 text-slate-950 bg-slate-50' : 'text-slate-400'}`}>License Keys</button>
+      <nav aria-label="Admin sections" className="admin-nav bg-white border-b md:border-b-0 md:border-r border-slate-100 shrink-0 flex md:flex-col gap-1 md:gap-5 px-3 py-2 md:px-3 md:py-5 overflow-x-auto md:overflow-x-visible md:overflow-y-auto no-scrollbar">
+        {ADMIN_NAV.map(group => {
+          const items = group.items.filter(item => !item.rootOnly || canManageKeys);
+          if (items.length === 0) return null;
+          return (
+            <div key={group.group} className="flex md:flex-col gap-1 shrink-0">
+              <p className="hidden md:block px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">{group.group}</p>
+              {items.map(item => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`admin-nav-item flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${isActive ? 'bg-[#fff7e6] text-[#92400e] shadow-[inset_3px_0_0_#f59e0b]' : 'text-slate-600 hover:bg-slate-100'}`}
+                  >
+                    <svg className={`w-5 h-5 shrink-0 ${isActive ? 'text-[#d97706]' : 'text-slate-400'}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg>
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
+        {canManageKeys && onOpenRootAdmin && (
+          <button onClick={onOpenRootAdmin} className="sm:hidden shrink-0 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-semibold text-amber-700">Staff</button>
+        )}
+        {onOpenCourses && (
+          <button onClick={onOpenCourses} className="sm:hidden shrink-0 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-semibold text-emerald-700">Courses</button>
         )}
       </nav>
 
-      <div className="flex-1 v2-scroll p-6 md:p-10 safe-bottom">
+      <div ref={adminScrollRef} className="flex-1 min-h-0 v2-scroll p-4 sm:p-6 lg:p-10 safe-bottom">
         {dbError && (
           <div className="mb-6 p-4 bg-red-50 border border-red-100 rounded-2xl flex items-center gap-3 text-red-600 font-bold text-xs uppercase tracking-widest">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
@@ -2719,45 +2796,47 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
               )}
             </div>
 
-            <div className="flex flex-col md:flex-row gap-4">
+            <form
+              className="flex flex-col md:flex-row gap-3"
+              onSubmit={(e) => { e.preventDefault(); runQuestionSearch(bankSearchQuery); }}
+            >
               <input
-                type="text"
-                placeholder="Search by subject, topic or question text..."
-                className="flex-1 p-5 bg-white border border-slate-100 rounded-2xl text-xs font-bold outline-none shadow-sm"
+                type="search"
+                placeholder="Search by subject, topic or question text…"
+                aria-label="Search the question bank"
+                className="flex-1 px-4 py-3.5 bg-white border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500"
                 value={bankSearchQuery}
                 onChange={e => setBankSearchQuery(e.target.value)}
               />
-              <button
-                onClick={() => runQuestionSearch(bankSearchQuery)}
-                className="px-6 py-5 bg-slate-950 text-amber-500 rounded-2xl text-xs font-bold uppercase tracking-widest hover:bg-slate-900 transition-all"
-              >
-                {isSearching ? 'Searching...' : 'Search'}
+              <button type="submit" className="px-6 py-3.5 bg-slate-950 text-amber-500 rounded-xl text-sm font-semibold">
+                {isSearching ? 'Searching…' : 'Search'}
               </button>
-              <button
-                onClick={openNewQuestionModal}
-                className="px-6 py-5 bg-amber-500 text-slate-950 rounded-2xl text-xs font-bold uppercase tracking-widest hover:bg-amber-600 transition-all"
-              >
-                Add Question
+              <button type="button" onClick={openNewQuestionModal} className="px-6 py-3.5 bg-amber-500 text-slate-950 rounded-xl text-sm font-semibold hover:bg-amber-600">
+                Add question
               </button>
-              <button onClick={runBankCleanup} className="px-6 py-5 bg-white border border-red-100 text-red-500 rounded-2xl text-xs font-bold uppercase tracking-widest hover:bg-red-50 transition-all flex items-center gap-2">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                Clean Bank
-              </button>
-              <button
-                onClick={recalculateAllScores}
-                disabled={loading}
-                className="px-6 py-5 bg-white border border-amber-200 text-amber-700 rounded-2xl text-xs font-bold uppercase tracking-widest hover:bg-amber-50 transition-all disabled:opacity-50"
-              >
-                {loading ? 'Working...' : 'Recalculate Scores'}
-              </button>
-              <button
-                onClick={rebuildLeaderboardPublic}
-                disabled={loading}
-                className="px-6 py-5 bg-white border border-sky-200 text-sky-700 rounded-2xl text-xs font-bold uppercase tracking-widest hover:bg-sky-50 transition-all disabled:opacity-50"
-              >
-                {loading ? 'Working...' : 'Rebuild Ranks'}
-              </button>
-            </div>
+            </form>
+
+            <details className="group bg-white border border-slate-100 rounded-2xl">
+              <summary className="cursor-pointer list-none px-5 py-3 flex items-center justify-between text-sm font-semibold text-slate-600">
+                Maintenance tools
+                <span className="text-xs text-slate-400 group-open:hidden">Show</span>
+                <span className="text-xs text-slate-400 hidden group-open:inline">Hide</span>
+              </summary>
+              <div className="px-5 pb-5 grid grid-cols-1 md:grid-cols-3 gap-3">
+                <button onClick={runBankCleanup} disabled={loading} className="text-left p-4 rounded-xl border border-slate-200 hover:border-red-300 disabled:opacity-50">
+                  <span className="block text-sm font-bold text-red-600">Clean bank</span>
+                  <span className="block mt-1 text-xs text-slate-500">Find and delete identical duplicate questions.</span>
+                </button>
+                <button onClick={recalculateAllScores} disabled={loading} className="text-left p-4 rounded-xl border border-slate-200 hover:border-amber-300 disabled:opacity-50">
+                  <span className="block text-sm font-bold text-amber-700">{loading ? 'Working…' : 'Recalculate scores'}</span>
+                  <span className="block mt-1 text-xs text-slate-500">Re-mark stored results after fixing an answer key.</span>
+                </button>
+                <button onClick={rebuildLeaderboardPublic} disabled={loading} className="text-left p-4 rounded-xl border border-slate-200 hover:border-sky-300 disabled:opacity-50">
+                  <span className="block text-sm font-bold text-sky-700">{loading ? 'Working…' : 'Rebuild ranks'}</span>
+                  <span className="block mt-1 text-xs text-slate-500">Recompute the public leaderboard from all results.</span>
+                </button>
+              </div>
+            </details>
 
             {!hasSearched && (
               <div className="bg-white p-16 rounded-[2rem] border border-dashed text-center text-slate-300 font-bold uppercase text-xs tracking-[0.2em]">
@@ -2903,9 +2982,10 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
                   />
                   <button
                     onClick={downloadFlashcardCsvTemplate}
+                    title={`Columns: ${FLASHCARD_CSV_HEADER_LINE}`}
                     className="px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-black uppercase tracking-widest"
                   >
-                    Template
+                    CSV template
                   </button>
                   <button
                     onClick={() => flashcardCsvInputRef.current?.click()}
@@ -2925,10 +3005,6 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
                     {flashcardsLoading ? 'Loading' : `${adminFlashcards.length} Card(s)`}
                   </span>
                 </div>
-              </div>
-              <div className="mb-5 rounded-2xl bg-slate-50 border border-slate-100 p-4">
-                <p className="text-xs font-black uppercase tracking-widest text-slate-500 mb-2">CSV Headers</p>
-                <code className="block text-[11px] text-slate-500 break-all">{FLASHCARD_CSV_HEADER_LINE}</code>
               </div>
               <div className="space-y-3 max-h-[70dvh] v2-scroll pr-1">
                 {adminFlashcards.map((card) => (
@@ -3052,16 +3128,6 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
                   />
                 )}
 
-                <div className="flex items-center justify-between bg-slate-50 p-4 rounded-2xl">
-                  <span className="text-xs font-bold uppercase text-slate-400">Archive Test</span>
-                  <button
-                    type="button"
-                    onClick={() => setTestArchived(!testArchived)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-widest ${testArchived ? 'bg-amber-500 text-slate-950' : 'bg-slate-200 text-slate-600'}`}
-                  >
-                    {testArchived ? 'Archived' : 'Active'}
-                  </button>
-                </div>
                 
                 {testGenerationMode !== 'csv-dynamic' && (
                 <div className="space-y-3">
@@ -3194,9 +3260,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
                   {testGenerationMode === 'fixed' && (
                     <div className="flex items-center gap-2">
                       <input
-                        type="text"
-                        placeholder="Search question bank..."
-                        className="bg-slate-800 border-none p-3 rounded-xl text-xs font-bold w-56 outline-none"
+                        type="search"
+                        placeholder="Search question bank…"
+                        className="bg-white border border-slate-200 px-4 py-3 rounded-xl text-sm w-full sm:w-64 outline-none focus:ring-2 focus:ring-amber-500"
                         value={builderSearchQuery}
                         onChange={e => setBuilderSearchQuery(e.target.value)}
                         onKeyDown={e => {
@@ -3382,11 +3448,37 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
 
         {activeTab === 'tests' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">Manage Tests</h3>
-              <button onClick={loadManagedTests} className="px-5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold uppercase tracking-widest text-slate-600 hover:bg-slate-50">
-                Refresh
-              </button>
+            <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+              <input
+                type="search"
+                value={testListQuery}
+                onChange={(e) => setTestListQuery(e.target.value)}
+                placeholder={`Search ${managedTests.length} tests…`}
+                aria-label="Search tests"
+                className="flex-1 px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                {(['all', 'live', 'paused', 'archived'] as const).map(filter => {
+                  const count = managedTests.filter(test => matchesTestFilter(test, filter)).length;
+                  const isActive = testListFilter === filter;
+                  return (
+                    <button
+                      key={filter}
+                      onClick={() => setTestListFilter(filter)}
+                      aria-pressed={isActive}
+                      className={`px-4 py-2 rounded-xl text-sm font-semibold capitalize border ${isActive ? 'bg-[#fff7e6] border-[#fcd34d] text-[#92400e]' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                    >
+                      {filter} <span className="opacity-60">{count}</span>
+                    </button>
+                  );
+                })}
+                <button onClick={loadManagedTests} className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                  Refresh
+                </button>
+                <button onClick={() => setActiveTab('create-test')} className="px-4 py-2 bg-slate-950 text-amber-500 rounded-xl text-sm font-semibold">
+                  New test
+                </button>
+              </div>
             </div>
 
             {managedTestsLoading && (
@@ -3402,7 +3494,10 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
             )}
 
             <div className="space-y-4">
-              {managedTests.map(test => {
+              {!managedTestsLoading && managedTests.length > 0 && visibleManagedTests.length === 0 && (
+                <div className="bg-white p-10 rounded-2xl border border-dashed text-center text-sm text-slate-400">No tests match this search.</div>
+              )}
+              {visibleManagedTests.map(test => {
                 const isPaused = Boolean((test as any).isPaused);
                 const isEditing = editingTestId === test.id;
                 return (
@@ -3411,15 +3506,17 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
                       <div className="space-y-4">
                         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                           <div>
-                            <h4 className="text-base font-bold text-slate-900 uppercase">{test.name}</h4>
-                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
-                              {Math.round((test.totalDurationSeconds || 0) / 60)} mins - {test.sections?.length || 0} section(s) - {(test.generationMode || 'fixed')} mode
+                            <h4 className="text-base font-bold text-slate-900">{test.name}</h4>
+                            <p className="text-sm text-slate-500 mt-1">
+                              {Math.round((test.totalDurationSeconds || 0) / 60)} min · {test.sections?.length || 0} section{(test.sections?.length || 0) === 1 ? '' : 's'} · {({ fixed: 'Fixed questions', dynamic: 'Dynamic', 'csv-dynamic': 'CSV dynamic' } as Record<string, string>)[test.generationMode || 'fixed'] || test.generationMode}
                             </p>
                           </div>
                           <div className="flex flex-wrap gap-2">
-                            <span className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-widest ${isPaused ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                              {isPaused ? 'Paused' : 'Live'}
-                            </span>
+                            {!test.isArchived && (
+                              <span className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-widest ${isPaused ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                                {isPaused ? 'Paused' : 'Live'}
+                              </span>
+                            )}
                             {test.isArchived && (
                               <span className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-widest bg-slate-200 text-slate-700">
                                 Archived
@@ -3432,20 +3529,20 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
                             )}
                           </div>
                         </div>
-                        <p className="text-sm text-slate-500">{test.description || 'No instructions set.'}</p>
-                        <div className="flex flex-wrap gap-2">
-                          <button onClick={() => copyTestLink(test)} className="px-5 py-2 bg-emerald-50 rounded-xl text-xs font-bold uppercase tracking-widest text-emerald-700 hover:bg-emerald-100">Copy Link</button>
-                          <button onClick={() => exportTestQuestionsToCsv(test)} className="px-5 py-2 bg-indigo-50 rounded-xl text-xs font-bold uppercase tracking-widest text-indigo-700 hover:bg-indigo-100">Export CSV</button>
-                          <button onClick={() => startEditTest(test)} className="px-5 py-2 bg-slate-100 rounded-xl text-xs font-bold uppercase tracking-widest text-slate-700 hover:bg-slate-200">Edit</button>
-                          <button onClick={() => moveTestToTop(test)} className="px-5 py-2 bg-violet-50 rounded-xl text-xs font-bold uppercase tracking-widest text-violet-700 hover:bg-violet-100">Back To Top</button>
-                          {(test.generationMode || 'fixed') === 'dynamic' && (
-                            <button onClick={() => rebuildDynamicPools(test)} className="px-5 py-2 bg-sky-50 rounded-xl text-xs font-bold uppercase tracking-widest text-sky-700 hover:bg-sky-100">Rebuild Pools</button>
-                          )}
-                          <button onClick={() => toggleArchiveTest(test)} className="px-5 py-2 bg-slate-100 rounded-xl text-xs font-bold uppercase tracking-widest text-slate-700 hover:bg-slate-200">
+                        {test.description && <p className="text-sm text-slate-500">{test.description}</p>}
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <button onClick={() => startEditTest(test)} className="px-4 py-2 bg-slate-950 rounded-xl text-sm font-semibold text-amber-500">Edit</button>
+                          <button onClick={() => copyTestLink(test)} className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">Copy link</button>
+                          <button onClick={() => togglePauseTest(test)} className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">{isPaused ? 'Resume' : 'Pause'}</button>
+                          <button onClick={() => toggleArchiveTest(test)} className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">
                             {test.isArchived ? 'Restore' : 'Archive'}
                           </button>
-                          <button onClick={() => togglePauseTest(test)} className="px-5 py-2 bg-amber-100 rounded-xl text-xs font-bold uppercase tracking-widest text-amber-700 hover:bg-amber-200">{isPaused ? 'Resume' : 'Pause'}</button>
-                          <button onClick={() => removeTest(test)} className="px-5 py-2 bg-red-50 rounded-xl text-xs font-bold uppercase tracking-widest text-red-600 hover:bg-red-100">Delete</button>
+                          <button onClick={() => exportTestQuestionsToCsv(test)} className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">Export CSV</button>
+                          <button onClick={() => moveTestToTop(test)} title="Show this test first in the student list" className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">Pin to top</button>
+                          {(test.generationMode || 'fixed') === 'dynamic' && (
+                            <button onClick={() => rebuildDynamicPools(test)} className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50">Rebuild pools</button>
+                          )}
+                          <button onClick={() => removeTest(test)} className="sm:ml-auto px-4 py-2 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50">Delete</button>
                         </div>
                       </div>
                     ) : (
@@ -3783,33 +3880,39 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
         )}
 
         {activeTab === 'import' && (
-           <div className="max-w-2xl mx-auto py-20 text-center">
+           <div className="max-w-3xl mx-auto py-6 text-center">
               {importStatus === 'idle' ? (
                 <div className="space-y-4">
                   <input type="file" id="pdf-input" ref={fileInputRef} className="hidden" accept=".pdf" onChange={(e) => e.target.files?.[0] && processPDF(e.target.files[0])} />
                   <input type="file" id="csv-input" ref={csvInputRef} className="hidden" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && processCSV(e.target.files[0])} />
+                  <div className="text-left mb-2">
+                    <h2 className="text-2xl font-bold text-slate-900">Import questions</h2>
+                    <p className="mt-1 text-sm text-slate-500">Questions are checked and de-duplicated, and you review them before anything is saved.</p>
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <button onClick={() => fileInputRef.current?.click()} className="bg-white p-8 rounded-[2rem] border-2 border-dashed border-slate-100 hover:border-amber-400 transition-all shadow-sm group text-left">
-                      <h3 className="text-sm font-bold mb-2 uppercase text-slate-900">Import From PDF</h3>
-                      <p className="text-xs text-slate-400 font-medium">Extract text-based questions and review before publish.</p>
-                    </button>
-                    <button onClick={() => csvInputRef.current?.click()} className="bg-white p-8 rounded-[2rem] border-2 border-dashed border-slate-100 hover:border-emerald-400 transition-all shadow-sm group text-left">
-                      <h3 className="text-sm font-bold mb-2 uppercase text-slate-900">Import From CSV</h3>
-                      <p className="text-xs text-slate-400 font-medium">Fast bulk upload with row validation and dedupe.</p>
-                    </button>
                     <button
                       onClick={() => csvInputRef.current?.click()}
                       onDragOver={(e) => { e.preventDefault(); setIsImportCsvDragActive(true); }}
                       onDragLeave={() => setIsImportCsvDragActive(false)}
                       onDrop={handleImportCsvDrop}
-                      className={`bg-white p-8 rounded-[2rem] border-2 border-dashed transition-all shadow-sm group text-left ${isImportCsvDragActive ? 'border-emerald-400 bg-emerald-50' : 'border-slate-100 hover:border-emerald-400'}`}
+                      className={`p-8 rounded-2xl border-2 border-dashed transition-all text-left ${isImportCsvDragActive ? 'border-emerald-400 bg-[#ecfdf5]' : 'bg-white border-slate-200 hover:border-emerald-400'}`}
                     >
-                      <h3 className="text-sm font-bold mb-2 uppercase text-slate-900">Drop CSV Here</h3>
-                      <p className="text-xs text-slate-400 font-medium">You can drag and drop a CSV file to import.</p>
+                      <span className="inline-flex w-11 h-11 rounded-xl bg-[#ecfdf5] text-[#047857] items-center justify-center mb-4">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16M9 6v12M15 6v12" /></svg>
+                      </span>
+                      <h3 className="text-base font-bold text-slate-900">CSV spreadsheet</h3>
+                      <p className="mt-1 text-sm text-slate-500">{isImportCsvDragActive ? 'Drop to import' : 'Drop a .csv file here or click to browse. Best for bulk uploads.'}</p>
+                    </button>
+                    <button onClick={() => fileInputRef.current?.click()} className="bg-white p-8 rounded-2xl border-2 border-dashed border-slate-200 hover:border-amber-400 transition-all text-left">
+                      <span className="inline-flex w-11 h-11 rounded-xl bg-[#fff7e6] text-[#b45309] items-center justify-center mb-4">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2zm7 0v5h5" /></svg>
+                      </span>
+                      <h3 className="text-base font-bold text-slate-900">PDF document</h3>
+                      <p className="mt-1 text-sm text-slate-500">Pulls text-based questions out of a PDF for you to review.</p>
                     </button>
                   </div>
                   <div className="bg-white p-6 rounded-2xl border border-slate-100 text-left">
-                    <p className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">CSV Headers</p>
+                    <p className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">CSV columns</p>
                     <code className="text-xs text-slate-700 break-words">
                       {CSV_IMPORT_HEADER_LINE}
                     </code>
@@ -4017,7 +4120,6 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
                   <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
                     <div>
                       <h4 className="text-sm font-bold uppercase tracking-widest text-slate-900">{window.label}</h4>
-                      <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Window {index + 1}</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
