@@ -94,6 +94,7 @@ export interface MockTest {
   totalDurationSeconds: number;
   allowRetake: boolean;
   maxAttempts?: number | null;
+  quizModeEnabled?: boolean;
   accessPassword?: string;
   isArchived?: boolean;
   createdBy: string;

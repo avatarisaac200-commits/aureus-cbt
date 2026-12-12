@@ -1285,7 +1285,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                                       >
                                         Start
                                       </button>
-                                      {attempts >= 1 && (
+                                      {(attempts >= 1 || test.quizModeEnabled) && (
                                         <button
                                           disabled={isReadOnly}
                                           onClick={() => startBundleInQuizMode(test, bundle)}
@@ -1315,7 +1315,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                           </div>
                           {!hasBundles && (
                             <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-                              {attempts >= 1 && (
+                              {(attempts >= 1 || test.quizModeEnabled) && (
                                 <button
                                   onClick={() => onStartTest(test, { quizMode: true })}
                                   disabled={isReadOnly}

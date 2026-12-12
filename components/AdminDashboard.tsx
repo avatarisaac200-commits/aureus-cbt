@@ -70,6 +70,7 @@ type TestEditAutosaveDraft = {
   passwordEnabled: boolean;
   password: string;
   isArchived: boolean;
+  quizModeEnabled?: boolean;
   csvQuestionCount: number;
   csvMarksPerQuestion: number;
   csvBundleEnabled: boolean;
@@ -672,6 +673,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
   const [editTestPasswordEnabled, setEditTestPasswordEnabled] = useState(false);
   const [editTestPassword, setEditTestPassword] = useState('');
   const [editTestArchived, setEditTestArchived] = useState(false);
+  const [editTestQuizMode, setEditTestQuizMode] = useState(false);
   const [editingTestQuestions, setEditingTestQuestions] = useState<EditableCsvQuestion[]>([]);
   const [editingTestQuestionsLoading, setEditingTestQuestionsLoading] = useState(false);
   const [editingCsvQuestions, setEditingCsvQuestions] = useState<EditableCsvQuestion[]>([]);
@@ -704,6 +706,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
   const [testPasswordEnabled, setTestPasswordEnabled] = useState(false);
   const [testPassword, setTestPassword] = useState('');
   const [testArchived, setTestArchived] = useState(false);
+  const [testQuizMode, setTestQuizMode] = useState(false);
   const [sections, setSections] = useState<TestSection[]>([
     {
       id: 'sec_' + Date.now(),
@@ -847,6 +850,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
     setEditTestPasswordEnabled(Boolean(draft.passwordEnabled));
     setEditTestPassword(draft.password || '');
     setEditTestArchived(Boolean(draft.isArchived));
+    if (typeof draft.quizModeEnabled === 'boolean') setEditTestQuizMode(draft.quizModeEnabled);
     setEditingCsvQuestionCount(Math.max(1, Number(draft.csvQuestionCount) || 1));
     setEditingCsvMarksPerQuestion(Math.max(1, Number(draft.csvMarksPerQuestion) || 1));
     setEditingCsvBundleEnabled(Boolean(draft.csvBundleEnabled));
@@ -911,6 +915,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
         passwordEnabled: editTestPasswordEnabled,
         password: editTestPassword,
         isArchived: editTestArchived,
+        quizModeEnabled: editTestQuizMode,
         csvQuestionCount: Math.max(1, Number(editingCsvQuestionCount) || 1),
         csvMarksPerQuestion: Math.max(1, Number(editingCsvMarksPerQuestion) || 1),
         csvBundleEnabled: editingCsvBundleEnabled,
@@ -945,6 +950,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
     editTestPasswordEnabled,
     editTestPassword,
     editTestArchived,
+    editTestQuizMode,
     editingTestQuestions,
     editingCsvQuestions,
     editingCsvQuestionCount,
@@ -1696,6 +1702,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
         maxAttempts: allowRetake ? (maxAttempts === '' ? null : Number(maxAttempts)) : 1,
         accessPassword: testPasswordEnabled ? testPassword.trim() : '',
         isArchived: testArchived,
+        quizModeEnabled: testQuizMode,
         createdBy: user.id,
         creatorName: user.name,
         isApproved: true,
@@ -1721,6 +1728,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
       setTestPasswordEnabled(false);
       setTestPassword('');
       setTestArchived(false);
+      setTestQuizMode(false);
       setActiveTab('tests');
     } catch (e: any) { notify("Error creating test. " + (e?.message || "")); }
     finally { setLoading(false); }
@@ -1952,6 +1960,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
     setEditTestPasswordEnabled(Boolean(test.accessPassword));
     setEditTestPassword(test.accessPassword || '');
     setEditTestArchived(Boolean(test.isArchived));
+    setEditTestQuizMode(Boolean(test.quizModeEnabled));
     const primarySection = test.sections?.[0];
     const csvCountFallback = primarySection
       ? Math.max(1, Number(primarySection.questionCount || primarySection.questionIds.length || 1))
@@ -2052,6 +2061,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
     setEditTestPasswordEnabled(false);
     setEditTestPassword('');
     setEditTestArchived(false);
+    setEditTestQuizMode(false);
     setEditingTestQuestions([]);
     setEditingTestQuestionsLoading(false);
     setEditingCsvQuestions([]);
@@ -2182,6 +2192,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
           totalDurationSeconds: Math.max(1, editTestDuration) * 60,
           accessPassword: editTestPasswordEnabled ? editTestPassword.trim() : '',
           isArchived: editTestArchived,
+          quizModeEnabled: editTestQuizMode,
           sections: nextSections,
           csvPoolSize: editingCsvQuestions.length,
           csvBundlesEnabled: editingCsvBundleEnabled,
@@ -2227,6 +2238,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
           totalDurationSeconds: Math.max(1, editTestDuration) * 60,
           accessPassword: editTestPasswordEnabled ? editTestPassword.trim() : '',
           isArchived: editTestArchived,
+          quizModeEnabled: editTestQuizMode,
           updatedAt: new Date().toISOString()
         });
       }
@@ -3109,6 +3121,19 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
                 </div>
 
                 <div className="flex items-center justify-between bg-slate-50 p-4 rounded-2xl">
+                  <div>
+                    <span className="text-xs font-bold uppercase text-slate-400">Quiz Mode</span>
+                    <p className="text-xs text-slate-400 mt-1">Students can practise with answers revealed instantly, even before their first attempt.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTestQuizMode(!testQuizMode)}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-widest ${testQuizMode ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-600'}`}
+                  >
+                    {testQuizMode ? 'On' : 'Off'}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between bg-slate-50 p-4 rounded-2xl">
                   <span className="text-xs font-bold uppercase text-slate-400">Password Protect</span>
                   <button
                     type="button"
@@ -3572,6 +3597,19 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, initialTab = 'que
                             placeholder="Enter test password"
                           />
                         )}
+                        <div className="flex items-center justify-between bg-slate-50 p-4 rounded-2xl">
+                          <div>
+                            <span className="text-xs font-bold uppercase text-slate-400">Quiz Mode</span>
+                            <p className="text-xs text-slate-400 mt-1">Students can practise with answers revealed instantly, even before their first attempt.</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setEditTestQuizMode(!editTestQuizMode)}
+                            className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-widest ${editTestQuizMode ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-600'}`}
+                          >
+                            {editTestQuizMode ? 'On' : 'Off'}
+                          </button>
+                        </div>
                         <div className="flex items-center justify-between bg-slate-50 p-4 rounded-2xl">
                           <span className="text-xs font-bold uppercase text-slate-400">Archive Test</span>
                           <button
